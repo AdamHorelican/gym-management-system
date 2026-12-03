@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+option java_multiple_files = true;   // one Java file per message
+package dk.via.sep3.generated;       // generated Java classes go into this package
+
+// bookings, waiting lists and check-in (Booking Service, gRPC port 9090)
+// dates are text like "2026-12-07", times like "17:00", date-times like "2026-12-02T19:30:00"
+service BookingService {
+  rpc BookClass(MemberClassRequest) returns (BookingResponse);
+  rpc CancelBooking(MemberClassRequest) returns (CancelBookingResponse);
+  rpc GetBookingsForMember(MemberBookingsRequest) returns (BookingListResponse);
+  rpc JoinWaitingList(MemberClassRequest) returns (WaitingListEntryResponse);
+  rpc LeaveWaitingList(MemberClassRequest) returns (LeaveWaitingListResponse);
+  rpc GetWaitingListForMember(MemberBookingsRequest) returns (WaitingListResponse);
+  rpc CheckIn(MemberClassRequest) returns (BookingResponse);
+  rpc GetParticipants(ClassParticipantsRequest) returns (ParticipantsResponse);   // booked and waiting members of one class
+}
+
+message Booking {
+  int32 id = 1;
+  int32 class_id = 2;
+  string class_type_name = 3;
+  string trainer_name = 4;
+  string date = 5;
+  string start_time = 6;
+  string end_time = 7;
+  int32 member_id = 8;
+  string member_name = 9;
+  string booked_at = 10;             // shown as "Booked on"
+  bool checked_in = 11;
+}
+
+message WaitingListEntry {
+  int32 id = 1;
+  int32 class_id = 2;
+  string class_type_name = 3;
+  string date = 4;
+  string start_time = 5;
+  string end_time = 6;
+  int32 member_id = 7;
+  string member_name = 8;
+  string joined_at = 9;
+  int32 position = 10;               // 1 = first on the waiting list
+}
+
+message MemberClassRequest {
+  int32 member_id = 1;               // the logged-in member (from the login token)
+  int32 class_id = 2;
+}
+
+message MemberBookingsRequest {
+  int32 member_id = 1;
+}
+
+message ClassParticipantsRequest {
+  int32 class_id = 1;
+}
+
+message BookingResponse {
+  Booking booking = 1;
+}
+
+message BookingListResponse {
+  repeated Booking bookings = 1;
+}
+
+message WaitingListEntryResponse {
+  WaitingListEntry entry = 1;
+}
+
+message WaitingListResponse {
+  repeated WaitingListEntry entries = 1;
+}
+
+message ParticipantsResponse {
+  repeated Booking bookings = 1;
+  repeated WaitingListEntry waiting_list = 2;   // first on the list first
+}
+
+message CancelBookingResponse {}
+
+message LeaveWaitingListResponse {}

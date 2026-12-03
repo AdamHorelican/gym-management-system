@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+option java_multiple_files = true;   // one Java file per message
+package dk.via.sep3.generated;       // generated Java classes go into this package
+
+// class types like Yoga or Karate (Booking Service, gRPC port 9090)
+service ClassTypeService {
+  rpc GetAllClassTypes(GetAllClassTypesRequest) returns (ClassTypeListResponse);
+  rpc GetClassType(GetClassTypeRequest) returns (ClassTypeResponse);
+  rpc AddClassType(AddClassTypeRequest) returns (ClassTypeResponse);
+  rpc UpdateClassType(UpdateClassTypeRequest) returns (ClassTypeResponse);   // also deactivates / activates
+}
+
+message ClassType {
+  int32 id = 1;
+  string name = 2;
+  string description = 3;
+  bool active = 4;                   // false = can not be used for new classes
+}
+
+message GetAllClassTypesRequest {}
+
+message ClassTypeListResponse {
+  repeated ClassType class_types = 1;
+}
+
+message GetClassTypeRequest {
+  int32 id = 1;
+}
+
+message AddClassTypeRequest {
+  string name = 1;
+  string description = 2;
+}
+
+message UpdateClassTypeRequest {
+  int32 id = 1;
+  string name = 2;
+  string description = 3;
+  bool active = 4;
+}
+
+message ClassTypeResponse {
+  ClassType class_type = 1;
+}

@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+option java_multiple_files = true;   // one Java file per message
+package dk.via.sep3.generated;       // generated Java classes go into this package
+
+// classes in the one class room (Booking Service, gRPC port 9090)
+// dates are text like "2026-12-07", times like "17:00"
+service FitnessClassService {
+  rpc GetFitnessClass(GetFitnessClassRequest) returns (FitnessClassResponse);
+  rpc GetFitnessClasses(GetFitnessClassesRequest) returns (FitnessClassListResponse);   // classes between two dates
+  rpc GetFitnessClassesByTrainer(GetFitnessClassesByTrainerRequest) returns (FitnessClassListResponse);
+  rpc AddFitnessClass(SaveFitnessClassRequest) returns (FitnessClassResponse);
+  rpc UpdateFitnessClass(SaveFitnessClassRequest) returns (FitnessClassResponse);
+  rpc CancelFitnessClass(CancelFitnessClassRequest) returns (FitnessClassResponse);
+}
+
+message FitnessClass {
+  int32 id = 1;
+  int32 class_type_id = 2;
+  string class_type_name = 3;
+  int32 trainer_id = 4;
+  string trainer_name = 5;
+  string date = 6;
+  string start_time = 7;
+  string end_time = 8;
+  int32 capacity = 9;                // 1 to 15
+  string status = 10;                // SCHEDULED or CANCELLED
+  int32 booked = 11;                 // number of bookings
+  int32 free_places = 12;            // capacity - booked
+  int32 waiting = 13;                // number of members on the waiting list
+}
+
+message GetFitnessClassRequest {
+  int32 id = 1;
+}
+
+message GetFitnessClassesRequest {
+  string from_date = 1;              // first day, for example the Monday
+  string to_date = 2;                // last day, for example the Sunday
+}
+
+message GetFitnessClassesByTrainerRequest {
+  int32 trainer_id = 1;
+}
+
+message SaveFitnessClassRequest {
+  int32 caller_id = 1;               // the logged-in trainer or admin (from the login token)
+  int32 id = 2;                      // only for UpdateFitnessClass
+  int32 class_type_id = 3;
+  int32 trainer_id = 4;              // chosen by an admin; a trainer always schedules their own classes
+  string date = 5;
+  string start_time = 6;
+  string end_time = 7;
+  int32 capacity = 8;
+}
+
+message CancelFitnessClassRequest {
+  int32 caller_id = 1;               // the logged-in trainer or admin (from the login token)
+  int32 id = 2;
+}
+
+message FitnessClassResponse {
+  FitnessClass fitness_class = 1;
+}
+
+message FitnessClassListResponse {
+  repeated FitnessClass fitness_classes = 1;
+}
