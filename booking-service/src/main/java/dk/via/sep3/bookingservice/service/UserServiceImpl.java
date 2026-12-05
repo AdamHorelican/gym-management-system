@@ -47,7 +47,7 @@ public class UserServiceImpl implements UserService {
   @Override
   public UserDTO login(String email, String password) {
     User user = isBlank(email) ? null : userRepository.findByEmail(email.trim().toLowerCase());
-    if (user == null || !user.getPassword().equals(password)) {
+    if (user == null || !PasswordHasher.matches(password, user.getPasswordHash())) { {
       throw new LoginFailedException("Wrong email or password.");
     }
     if (!user.isActive()) {
@@ -67,6 +67,7 @@ public class UserServiceImpl implements UserService {
     String name = dto.name().trim();
     String email = dto.email().trim().toLowerCase();
     String phone = dto.phone() == null ? "" : dto.phone().trim();
+    String passwordHash = PasswordHasher.hash(dto.password());   // only the hash is saved
 
     User user;
     if (role.equals("MEMBER")) {
@@ -166,7 +167,6 @@ public class UserServiceImpl implements UserService {
   @Transactional
   public MembershipDTO extendMembership(int memberId) {
     Membership membership = findMembership(memberId);
-    // 1 month from the end date, or 1 month from today if the membership has already ended
     LocalDate today = LocalDate.now();
     LocalDate from = membership.getEndDate().isBefore(today) ? today : membership.getEndDate();
     membership.setEndDate(from.plusMonths(1));

@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-// Entity class for WaitingListEntry: a member waits for a place in a full class (junction table)
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"class_id", "member_id"}))   // once per list
 public class WaitingListEntry {
@@ -18,13 +17,11 @@ public class WaitingListEntry {
   @JoinColumn(name = "member_id", nullable = false)
   private Member member;
   @Column(nullable = false)
-  private LocalDateTime joinedAt;                        // the position on the list is the order of joinedAt
+  private LocalDateTime joinedAt;
 
-  // NoArg Constructor
   public WaitingListEntry() {
   }
 
-  // AllArgs Constructor
   public WaitingListEntry(Integer entryId, FitnessClass fitnessClass, Member member, LocalDateTime joinedAt) {
     this.entryId = entryId;
     this.fitnessClass = fitnessClass;

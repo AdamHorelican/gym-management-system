@@ -11,7 +11,6 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 
-// classes (table fitness_class)
 public interface FitnessClassRepository extends JpaRepository<FitnessClass, Integer> {
 
   // SELECT ... FOR UPDATE: locks the class row, so two bookings of the same class wait for each other
@@ -25,6 +24,10 @@ public interface FitnessClassRepository extends JpaRepository<FitnessClass, Inte
   // classes of one trainer, in time order
   List<FitnessClass> findByTrainerOrderByDateAscStartTimeAsc(Trainer trainer);
 
-  // classes on one day with one status, for the rule "classes can not overlap"
+  // classes on one day with one status
   List<FitnessClass> findByDateAndStatus(LocalDate date, String status);
+
+  // the classes between two dates with their class type and trainer
+  @Query("select c from FitnessClass c join fetch c.classType join fetch c.trainer where c.date between :from and :to")
+  List<FitnessClass> findClassesBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 }

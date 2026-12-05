@@ -117,7 +117,7 @@ public class GrpcFitnessClassServer extends FitnessClassServiceGrpc.FitnessClass
     }
   }
 
-  // converts between the generated protobuf messages and our DTOs (protobuf does not accept null)
+  // converts between the generated protobuf messages and the DTOs
   private static class FitnessClassMapper {
     static FitnessClass toProto(FitnessClassDTO fitnessClass) {
       return FitnessClass.newBuilder()

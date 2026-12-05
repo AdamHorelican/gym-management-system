@@ -11,7 +11,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-// nobody can register on their own, so the first admin account is created at startup (not in tests)
+// nobody can register on their own, so the first admin account is created at startup
 @Component
 @Profile("!test")
 public class FirstAdminRunner implements CommandLineRunner {

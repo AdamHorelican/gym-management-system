@@ -78,7 +78,7 @@ public class GrpcClassTypeServer extends ClassTypeServiceGrpc.ClassTypeServiceIm
     }
   }
 
-  // converts our ClassTypeDTO into the generated ClassType message (protobuf does not accept null)
+  // converts the ClassTypeDTO into the generated ClassType message
   private static class ClassTypeMapper {
     static ClassType toProto(ClassTypeDTO classType) {
       return ClassType.newBuilder()

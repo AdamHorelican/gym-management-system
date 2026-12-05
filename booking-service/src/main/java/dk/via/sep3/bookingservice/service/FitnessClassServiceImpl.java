@@ -97,7 +97,7 @@ public class FitnessClassServiceImpl implements FitnessClassService {
   @Transactional
   public FitnessClassDTO addClass(SaveFitnessClassDTO dto) {
     User caller = findCaller(dto.callerId());
-    // a trainer schedules their own classes, an admin chooses the trainer
+
     Trainer trainer = caller instanceof Trainer callerTrainer ? callerTrainer : findActiveTrainer(dto.trainerId());
     ClassType classType = findClassType(dto.classTypeId());
     if (!classType.isActive()) {
@@ -117,12 +117,12 @@ public class FitnessClassServiceImpl implements FitnessClassService {
   @Transactional
   public FitnessClassDTO updateClass(int id, SaveFitnessClassDTO dto) {
     User caller = findCaller(dto.callerId());
-    // lock the class row, so no booking can come in between the capacity check and the change
+
     FitnessClass fitnessClass = findClassToChange(id, caller);
 
     Trainer trainer = fitnessClass.getTrainer();
     if (caller instanceof Admin && !trainer.getUserId().equals(dto.trainerId())) {
-      trainer = findActiveTrainer(dto.trainerId());          // only an admin can give the class to another trainer
+      trainer = findActiveTrainer(dto.trainerId());
     }
     ClassType classType = findClassType(dto.classTypeId());
     boolean otherType = !classType.getClassTypeId().equals(fitnessClass.getClassType().getClassTypeId());
@@ -135,6 +135,13 @@ public class FitnessClassServiceImpl implements FitnessClassService {
       throw new RuleViolationException("The capacity can not be lower than the " + booked
           + " places that are already booked.");
     }
+    boolean otherTime = !dto.date().equals(fitnessClass.getDate())
+            || !dto.startTime().equals(fitnessClass.getStartTime())
+            || !dto.endTime().equals(fitnessClass.getEndTime());
+    if (booked > 0 && (otherTime || otherType)) {
+      throw new RuleViolationException("Members have booked this class, so only the capacity and the trainer"
+              + " can be changed. To move it, cancel it and schedule a new class.");
+    }
 
     fitnessClass.setClassType(classType);
     fitnessClass.setTrainer(trainer);
@@ -145,7 +152,6 @@ public class FitnessClassServiceImpl implements FitnessClassService {
     fitnessClassRepository.save(fitnessClass);
     log.info("Updated {}", fitnessClass);
 
-    // more places: the first members on the waiting list are moved into them
     bookingService.moveWaitingMembersIntoClass(fitnessClass.getClassId());
     return mapToFitnessClassDTO(fitnessClass);
   }
@@ -155,10 +161,9 @@ public class FitnessClassServiceImpl implements FitnessClassService {
   public FitnessClassDTO cancelClass(int id, int callerId) {
     User caller = findCaller(callerId);
     FitnessClass fitnessClass = findClassToChange(id, caller);
-    fitnessClass.setStatus(FitnessClass.CANCELLED);           // the class is kept, so it can be shown as cancelled
+    fitnessClass.setStatus(FitnessClass.CANCELLED);
     fitnessClassRepository.save(fitnessClass);
 
-    // all bookings and the waiting list are removed, and every booked member is notified
     for (Booking booking : bookingRepository.findByFitnessClassOrderByBookedAtAsc(fitnessClass)) {
       CheckIn checkIn = checkInRepository.findByBooking(booking);
       if (checkIn != null) {
@@ -182,7 +187,6 @@ public class FitnessClassServiceImpl implements FitnessClassService {
     return caller;
   }
 
-  // the class (locked) if the caller may change it: a trainer only their own classes, an admin any class
   private FitnessClass findClassToChange(int id, User caller) {
     FitnessClass fitnessClass = fitnessClassRepository.findByIdForUpdate(id);
     if (fitnessClass == null) {
@@ -219,7 +223,6 @@ public class FitnessClassServiceImpl implements FitnessClassService {
     return classType;
   }
 
-  // date and times are set, the class is not in the past, the capacity is 1 to 15 and the room is free
   private void checkTimeAndCapacity(SaveFitnessClassDTO dto, Integer classId) {
     if (dto.date() == null || dto.startTime() == null || dto.endTime() == null) {
       throw new InvalidInputException("Date, start time and end time are required.");
@@ -237,7 +240,6 @@ public class FitnessClassServiceImpl implements FitnessClassService {
     checkRoomIsFree(classId, dto.date(), dto.startTime(), dto.endTime());
   }
 
-  // there is only one class room, so classes can not overlap (classId = the class itself when it is edited)
   private void checkRoomIsFree(Integer classId, LocalDate date, LocalTime start, LocalTime end) {
     for (FitnessClass other : fitnessClassRepository.findByDateAndStatus(date, FitnessClass.SCHEDULED)) {
       boolean sameClass = other.getClassId().equals(classId);

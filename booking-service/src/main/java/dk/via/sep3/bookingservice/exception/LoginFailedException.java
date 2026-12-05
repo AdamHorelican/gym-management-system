@@ -3,7 +3,7 @@ package dk.via.sep3.bookingservice.exception;
 import io.grpc.Status;
 import org.springframework.http.HttpStatus;
 
-// wrong email or password, or the account is deactivated
+// wrong email or password, or deactivated account
 public class LoginFailedException extends GymException {
   public LoginFailedException(String message) {
     super(message);

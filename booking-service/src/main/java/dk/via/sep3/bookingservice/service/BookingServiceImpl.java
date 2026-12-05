@@ -60,10 +60,7 @@ public class BookingServiceImpl implements BookingService {
   @Override
   @Transactional
   public BookingDTO bookClass(int memberId, int classId) {
-    // lock the class row first: a second booking of the same class waits here until this one is committed,
-    // so two members can never both take the last place
     FitnessClass fitnessClass = lockClass(classId);
-    // lock the member too: the same member booking two classes at once can not pass the weekly limit
     Member member = lockMember(memberId);
 
     if (bookingRepository.findByFitnessClassAndMember(fitnessClass, member) != null) {
@@ -97,7 +94,7 @@ public class BookingServiceImpl implements BookingService {
     if (hasStarted(fitnessClass)) {
       throw new RuleViolationException("The class has already started, so the booking can not be cancelled.");
     }
-    // the booking is deleted, so it no longer counts toward the weekly limit
+
     deleteBooking(booking);
     log.info("Cancelled {}", booking);
     fillFreePlaces(fitnessClass);
@@ -147,7 +144,7 @@ public class BookingServiceImpl implements BookingService {
     if (entry == null) {
       throw new NotFoundException("You are not on the waiting list for this class.");
     }
-    // positions are counted from joinedAt, so the members behind move up one position by themselves
+
     waitingListEntryRepository.delete(entry);
     log.info("Removed {}", entry);
   }
@@ -178,7 +175,7 @@ public class BookingServiceImpl implements BookingService {
     if (now.isAfter(endOf(fitnessClass))) {
       throw new RuleViolationException("The class has already ended.");
     }
-    if (checkInRepository.findByBooking(booking) == null) {     // checking in twice changes nothing
+    if (checkInRepository.findByBooking(booking) == null) {
       CheckIn checkIn = checkInRepository.save(new CheckIn(null, booking, now()));
       log.info("Added {}", checkIn);
     }
@@ -211,9 +208,8 @@ public class BookingServiceImpl implements BookingService {
     fillFreePlaces(lockClass(classId));
   }
 
-  // moves the first members on the waiting list into the free places of a (locked) class
   private void fillFreePlaces(FitnessClass fitnessClass) {
-    // less than 2 hours before the class nobody is moved in: the free place is for anyone to book
+
     if (FitnessClass.CANCELLED.equals(fitnessClass.getStatus()) || !waitingListIsOpen(fitnessClass)) {
       return;
     }
@@ -224,19 +220,17 @@ public class BookingServiceImpl implements BookingService {
         return;
       }
       Member member = lockMember(entry.getMember().getUserId());
-      // a member who has already used 2 classes that week is skipped and stays on the list
       if (!mayBook(member, fitnessClass)) {
         continue;
       }
       waitingListEntryRepository.delete(entry);
       Booking booking = bookingRepository.save(new Booking(null, fitnessClass, member, now()));
-      notificationPublisher.movedFromWaitingList(booking);   // no accept or decline, the member is notified
+      notificationPublisher.movedFromWaitingList(booking);
       log.info("Moved from the waiting list: {}", booking);
       freePlaces--;
     }
   }
 
-  // the rules for booking a class and for joining its waiting list
   private void checkMemberMayBook(Member member, FitnessClass fitnessClass) {
     if (FitnessClass.CANCELLED.equals(fitnessClass.getStatus())) {
       throw new RuleViolationException("This class is cancelled.");
@@ -260,7 +254,6 @@ public class BookingServiceImpl implements BookingService {
     }
   }
 
-  // the same rules as checkMemberMayBook, as true/false, for the members on the waiting list
   private boolean mayBook(Member member, FitnessClass fitnessClass) {
     return member.isActive() && hasActiveMembership(member)
         && classesBookedInWeek(member, fitnessClass.getDate()) < GymRules.WEEKLY_LIMIT;
@@ -294,12 +287,10 @@ public class BookingServiceImpl implements BookingService {
     return fitnessClass.getDate().atTime(fitnessClass.getEndTime());
   }
 
-  // the time now without nanoseconds, so it looks tidy in the database and in JSON
   private LocalDateTime now() {
     return LocalDateTime.now().withNano(0);
   }
 
-  // the class with this id, locked until the transaction ends (SELECT ... FOR UPDATE)
   private FitnessClass lockClass(int classId) {
     FitnessClass fitnessClass = fitnessClassRepository.findByIdForUpdate(classId);
     if (fitnessClass == null) {
@@ -308,7 +299,6 @@ public class BookingServiceImpl implements BookingService {
     return fitnessClass;
   }
 
-  // the member with this id, locked until the transaction ends
   private Member lockMember(int memberId) {
     User user = userRepository.findByIdForUpdate(memberId);
     if (!(user instanceof Member member)) {
@@ -325,7 +315,6 @@ public class BookingServiceImpl implements BookingService {
     return member;
   }
 
-  // deletes a booking together with its check-in
   private void deleteBooking(Booking booking) {
     CheckIn checkIn = checkInRepository.findByBooking(booking);
     if (checkIn != null) {
@@ -334,7 +323,6 @@ public class BookingServiceImpl implements BookingService {
     bookingRepository.delete(booking);
   }
 
-  // 1 = first on the waiting list of the class
   private int positionOf(WaitingListEntry entry) {
     int position = 1;
     for (WaitingListEntry other : waitingListEntryRepository.findByFitnessClassOrderByJoinedAtAscEntryIdAsc(

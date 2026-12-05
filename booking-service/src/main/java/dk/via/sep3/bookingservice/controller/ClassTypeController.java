@@ -14,7 +14,6 @@ import java.net.URI;
 import java.util.List;
 
 @CrossOrigin("*")
-// REST controller for class types (for testing; the gateway uses gRPC)
 @RestController
 @RequestMapping("/api/v1/class-types")
 @Tag(name = "Class types", description = "Yoga, Karate, Pilates...")

@@ -4,23 +4,20 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-// Entity class for CheckIn: the member came to the class they booked (used for the attendance rate)
 @Entity
 public class CheckIn {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Integer checkInId;
   @OneToOne
-  @JoinColumn(name = "booking_id", nullable = false, unique = true)  // at most one check-in per booking (1:1)
+  @JoinColumn(name = "booking_id", nullable = false, unique = true)  // at most one check-in per booking
   private Booking booking;
   @Column(nullable = false)
   private LocalDateTime checkedInAt;
 
-  // NoArg Constructor
   public CheckIn() {
   }
 
-  // AllArgs Constructor
   public CheckIn(Integer checkInId, Booking booking, LocalDateTime checkedInAt) {
     this.checkInId = checkInId;
     this.booking = booking;

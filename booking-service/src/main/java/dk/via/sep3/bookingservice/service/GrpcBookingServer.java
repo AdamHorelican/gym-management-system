@@ -142,7 +142,7 @@ public class GrpcBookingServer extends BookingServiceGrpc.BookingServiceImplBase
     }
   }
 
-  // converts our DTOs into the generated protobuf messages (dates and times are sent as text)
+  // converts the DTOs into the generated protobuf messages (dates and times are sent as text)
   private static class BookingMapper {
     static Booking toProto(BookingDTO booking) {
       return Booking.newBuilder()

@@ -3,7 +3,7 @@ package dk.via.sep3.bookingservice.exception;
 import io.grpc.Status;
 import org.springframework.http.HttpStatus;
 
-// a gym rule stops the action, for example the class is full or the weekly limit is reached
+// a gym rule stops the action
 public class RuleViolationException extends GymException {
   public RuleViolationException(String message) {
     super(message);

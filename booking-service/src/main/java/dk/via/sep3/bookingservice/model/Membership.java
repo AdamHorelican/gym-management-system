@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 
 import java.time.LocalDate;
 
-// Entity class for Membership: one per member, the member can book classes until the end date
 @Entity
 public class Membership {
   @Id
@@ -18,11 +17,9 @@ public class Membership {
   @Column(nullable = false)
   private LocalDate endDate;
 
-  // NoArg Constructor
   public Membership() {
   }
 
-  // AllArgs Constructor
   public Membership(Integer membershipId, Member member, LocalDate startDate, LocalDate endDate) {
     this.membershipId = membershipId;
     this.member = member;

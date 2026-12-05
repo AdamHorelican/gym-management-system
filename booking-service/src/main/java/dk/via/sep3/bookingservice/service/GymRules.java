@@ -1,6 +1,5 @@
 package dk.via.sep3.bookingservice.service;
 
-// the numbers from the gym rules in the README
 public final class GymRules {
   public static final int WEEKLY_LIMIT = 2;                // classes per member per week (Monday to Sunday)
   public static final int BOOKING_DAYS_AHEAD = 14;         // members can book up to 14 days ahead

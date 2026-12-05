@@ -3,7 +3,7 @@ package dk.via.sep3.bookingservice.exception;
 import io.grpc.Status;
 import org.springframework.http.HttpStatus;
 
-// a value is missing or wrong, for example a capacity of 20
+// a value is missing or wrong
 public class InvalidInputException extends GymException {
   public InvalidInputException(String message) {
     super(message);

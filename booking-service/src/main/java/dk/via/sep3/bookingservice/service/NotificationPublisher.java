@@ -70,10 +70,10 @@ public class NotificationPublisher {
         LocalDateTime.now().withNano(0));
   }
 
-  // sends the event after the database transaction has committed, so a change that is rolled back sends nothing
+  // sends the event after the database transaction has committed
   private void publish(String routingKey, NotificationEvent event) {
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-      send(routingKey, event);   // no transaction: send right away
+      send(routingKey, event);
       return;
     }
     TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -86,9 +86,10 @@ public class NotificationPublisher {
 
   private void send(String routingKey, NotificationEvent event) {
     try {
-      rabbitTemplate.convertAndSend(gymEvents.getName(), routingKey, event);   // exchange, routing key, payload
+      rabbitTemplate.convertAndSend(gymEvents.getName(), routingKey, event);
       log.info("Sent {} for member {}", event.type(), event.memberId());
     } catch (AmqpException e) {
+
       // RabbitMQ is not running: the booking is saved anyway, only this notification is lost
       log.warn("Could not send {} to RabbitMQ: {}", event.type(), e.getMessage());
     }

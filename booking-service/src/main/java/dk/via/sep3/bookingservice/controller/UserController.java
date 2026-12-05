@@ -18,7 +18,6 @@ import java.net.URI;
 import java.util.List;
 
 @CrossOrigin("*")
-// REST controller for users, login and memberships (for testing; the gateway uses gRPC)
 @RestController
 @RequestMapping("/api/v1/users")
 @Tag(name = "Users", description = "Accounts, login and memberships")

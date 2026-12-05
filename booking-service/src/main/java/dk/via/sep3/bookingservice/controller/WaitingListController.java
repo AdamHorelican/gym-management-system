@@ -11,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @CrossOrigin("*")
-// REST controller for waiting lists (for testing; the gateway uses gRPC)
 @RestController
 @RequestMapping("/api/v1/waiting-list")
 @Tag(name = "Waiting list", description = "Join, leave and see the position")

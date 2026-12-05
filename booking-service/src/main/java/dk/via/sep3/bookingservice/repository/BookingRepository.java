@@ -10,7 +10,6 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 
-// bookings (table booking)
 public interface BookingRepository extends JpaRepository<Booking, Integer> {
 
   // the booking of one member for one class (null if there is none)
@@ -26,9 +25,13 @@ public interface BookingRepository extends JpaRepository<Booking, Integer> {
   @Query("select b from Booking b where b.member = :member order by b.fitnessClass.date, b.fitnessClass.startTime")
   List<Booking> findBookingsOfMember(@Param("member") Member member);
 
-  // how many classes a member has booked in one week (Monday to Sunday); cancelled classes do not count
+  // how many classes a member has booked in one week (Monday to Sunday). cancelled classes do not count
   @Query("select count(b) from Booking b where b.member = :member and b.fitnessClass.status = 'SCHEDULED'"
       + " and b.fitnessClass.date between :monday and :sunday")
   long countBookingsInWeek(@Param("member") Member member, @Param("monday") LocalDate monday,
       @Param("sunday") LocalDate sunday);
+
+  // the bookings of the classes between two dates with their class and member
+  @Query("select b from Booking b join fetch b.fitnessClass c join fetch b.member where c.date between :from and :to")
+  List<Booking> findBookingsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 }

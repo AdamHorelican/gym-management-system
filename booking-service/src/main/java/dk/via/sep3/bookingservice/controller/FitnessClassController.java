@@ -16,7 +16,6 @@ import java.net.URI;
 import java.time.LocalDate;
 
 @CrossOrigin("*")
-// REST controller for classes (for testing; the gateway uses gRPC)
 @RestController
 @RequestMapping("/api/v1/classes")
 @Tag(name = "Classes", description = "Schedule, edit and cancel classes")

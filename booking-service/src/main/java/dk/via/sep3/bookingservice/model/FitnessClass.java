@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-// Entity class for FitnessClass: one class in the class room, for example Yoga on Monday 17:00-18:00
 @Entity
 public class FitnessClass {
   public static final String SCHEDULED = "SCHEDULED";
@@ -30,11 +29,9 @@ public class FitnessClass {
   @Column(nullable = false)
   private String status;                                 // SCHEDULED or CANCELLED
 
-  // NoArg Constructor
   public FitnessClass() {
   }
 
-  // AllArgs Constructor
   public FitnessClass(Integer classId, ClassType classType, Trainer trainer, LocalDate date, LocalTime startTime,
       LocalTime endTime, int capacity, String status) {
     this.classId = classId;

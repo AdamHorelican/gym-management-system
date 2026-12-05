@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-// members, trainers and admins (table app_user); findAll(), save(), findById()... are already included
 public interface UserRepository extends JpaRepository<User, Integer> {
 
   // SELECT * FROM app_user WHERE email = ?  (null if nobody has that email)

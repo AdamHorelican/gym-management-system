@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
-// waiting lists (table waiting_list_entry)
 public interface WaitingListEntryRepository extends JpaRepository<WaitingListEntry, Integer> {
 
   // the place of one member on the waiting list of one class (null if there is none)

@@ -75,7 +75,7 @@ public class GrpcUserServer extends UserServiceGrpc.UserServiceImplBase {
     responseObserver.onCompleted();
   }
 
-  // rpc GetMember (the Workout Service asks for member info)
+  // rpc GetMember
   @Override
   public void getMember(GetUserRequest request, StreamObserver<UserResponse> responseObserver) {
     UserDTO member = userService.getMemberById(request.getId());
@@ -152,7 +152,7 @@ public class GrpcUserServer extends UserServiceGrpc.UserServiceImplBase {
     }
   }
 
-  // converts our DTOs into the generated protobuf messages and back (protobuf does not accept null)
+  // converts the DTOs into the generated protobuf messages and back
   private static class UserMapper {
     static User toProto(UserDTO user) {
       return User.newBuilder()

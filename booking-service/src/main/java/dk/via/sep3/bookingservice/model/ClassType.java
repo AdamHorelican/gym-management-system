@@ -2,7 +2,6 @@ package dk.via.sep3.bookingservice.model;
 
 import jakarta.persistence.*;
 
-// Entity class for ClassType, for example Yoga or Karate
 @Entity
 public class ClassType {
   @Id
@@ -12,13 +11,11 @@ public class ClassType {
   private String name;
   @Column(length = 1000)
   private String description;
-  private boolean isActive;                              // false = can not be used for new classes
+  private boolean isActive;
 
-  // NoArg Constructor
   public ClassType() {
   }
 
-  // AllArgs Constructor
   public ClassType(Integer classTypeId, String name, String description, boolean isActive) {
     this.classTypeId = classTypeId;
     this.name = name;

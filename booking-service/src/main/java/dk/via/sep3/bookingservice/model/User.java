@@ -2,11 +2,10 @@ package dk.via.sep3.bookingservice.model;
 
 import jakarta.persistence.*;
 
-// Entity class for User. Member, Trainer and Admin share one table, app_user (single-table inheritance)
 @Entity
-@Table(name = "app_user")                                // "user" is a reserved word in PostgreSQL
+@Table(name = "app_user")
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
-@DiscriminatorColumn(name = "role")                      // MEMBER, TRAINER or ADMIN: which subclass the row is
+@DiscriminatorColumn(name = "role")                      // MEMBER, TRAINER or ADMIN
 public abstract class User {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -18,24 +17,22 @@ public abstract class User {
   @Column(nullable = false)
   private String phone;
   @Column(nullable = false)
-  private String password;                               // plain text for now (school project), not hashed
-  private boolean isActive;                              // false = deactivated, can not log in
+  private String passwordHash;                           // made by PasswordHasher
+  private boolean isActive;
 
-  // NoArg Constructor (JPA needs it)
   public User() {
   }
 
-  // AllArgs Constructor
   public User(Integer userId, String name, String email, String phone, String password, boolean isActive) {
     this.userId = userId;
     this.name = name;
     this.email = email;
     this.phone = phone;
-    this.password = password;
+    this.passwordHash = password;
     this.isActive = isActive;
   }
 
-  // MEMBER, TRAINER or ADMIN (the value in the role column)
+  // MEMBER, TRAINER or ADMIN
   public abstract String getRole();
 
   public Integer getUserId() { return userId; }
@@ -50,8 +47,8 @@ public abstract class User {
   public String getPhone() { return phone; }
   public void setPhone(String phone) { this.phone = phone; }
 
-  public String getPassword() { return password; }
-  public void setPassword(String password) { this.password = password; }
+  public String getPasswordHash() { return passwordHash; }
+  public void setPassword(String password) { this.passwordHash = password; }
 
   public boolean isActive() { return isActive; }
   public void setActive(boolean active) { isActive = active; }

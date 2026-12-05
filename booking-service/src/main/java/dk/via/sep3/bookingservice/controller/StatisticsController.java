@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 
 @CrossOrigin("*")
-// REST controller for the statistics (for testing; the gateway uses gRPC)
 @RestController
 @RequestMapping("/api/v1/statistics")
 @Tag(name = "Statistics", description = "Per class type for a period")

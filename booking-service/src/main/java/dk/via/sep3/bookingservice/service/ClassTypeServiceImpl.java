@@ -65,7 +65,7 @@ public class ClassTypeServiceImpl implements ClassTypeService {
     checkName(dto.name(), classType.getClassTypeId());
     classType.setName(dto.name().trim());
     classType.setDescription(descriptionOf(dto));
-    // a deactivated class type can not be used for new classes, but scheduled classes stay
+
     if (dto.active() != null) {
       classType.setActive(dto.active());
     }
@@ -74,7 +74,6 @@ public class ClassTypeServiceImpl implements ClassTypeService {
     return mapToClassTypeDTO(classType);
   }
 
-  // a name is required and must be unique (another class type than classTypeId may not have it)
   private void checkName(String name, Integer classTypeId) {
     if (name == null || name.isBlank()) {
       throw new InvalidInputException("Give the class type a name.");

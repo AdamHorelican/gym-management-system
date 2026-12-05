@@ -40,7 +40,7 @@ public class GrpcStatisticsServer extends StatisticsServiceGrpc.StatisticsServic
     }
   }
 
-  // converts our DTO into the generated protobuf message
+  // converts the DTO into the generated protobuf message
   private static class StatisticsMapper {
     static ClassTypeStatistics toProto(ClassTypeStatisticsDTO statistics) {
       return ClassTypeStatistics.newBuilder()

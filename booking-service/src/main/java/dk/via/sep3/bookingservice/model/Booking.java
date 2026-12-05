@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-// Entity class for Booking: a member has a place in a class (junction table between member and class)
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"class_id", "member_id"}))   // no double bookings
 public class Booking {
@@ -18,13 +17,11 @@ public class Booking {
   @JoinColumn(name = "member_id", nullable = false)
   private Member member;
   @Column(nullable = false)
-  private LocalDateTime bookedAt;                        // shown as "Booked on"
+  private LocalDateTime bookedAt;
 
-  // NoArg Constructor
   public Booking() {
   }
 
-  // AllArgs Constructor
   public Booking(Integer bookingId, FitnessClass fitnessClass, Member member, LocalDateTime bookedAt) {
     this.bookingId = bookingId;
     this.fitnessClass = fitnessClass;
