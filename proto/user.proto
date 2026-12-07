@@ -3,30 +3,85 @@ syntax = "proto3";
 option java_multiple_files = true;   // one Java file per message
 package dk.via.sep3.generated;       // generated Java classes go into this package
 
+// users, login and memberships (Booking Service, gRPC port 9090)
+// dates are text in the form "2026-12-07"; an empty text means "not set"
 service UserService {
   rpc AddUser(AddUserRequest) returns (UserResponse);
   rpc GetAllUsers(GetAllUsersRequest) returns (UserListResponse);
+  rpc GetUser(GetUserRequest) returns (UserResponse);
+  rpc GetMember(GetUserRequest) returns (UserResponse);              // used by the Workout Service
+  rpc UpdateUser(UpdateUserRequest) returns (UserResponse);
+  rpc SetUserActive(SetUserActiveRequest) returns (UserResponse);    // deactivate or activate an account
+  rpc Login(LoginRequest) returns (UserResponse);
+  rpc GetMembership(GetUserRequest) returns (MembershipResponse);
+  rpc ExtendMembership(GetUserRequest) returns (MembershipResponse); // "Pay and extend": +1 month
 }
 
 message User {
   int32 id = 1;
   string name = 2;
   string email = 3;
-  string role = 4;
+  string role = 4;                   // MEMBER, TRAINER or ADMIN
+  string phone = 5;
+  bool active = 6;                   // false = deactivated, can not log in
+  string date_of_birth = 7;          // members only
+  string membership_end_date = 8;    // members only
 }
 
 message AddUserRequest {
   string name = 1;
   string email = 2;
-  string role = 3;
+  string role = 3;                   // MEMBER, TRAINER or ADMIN; empty = MEMBER
+  string phone = 4;
+  string password = 5;               // the temporary password the admin gives
+  string date_of_birth = 6;          // members only
+  string membership_end_date = 7;    // members only, required for members
 }
 
 message UserResponse {
   User user = 1;
 }
 
-message GetAllUsersRequest {}
+message GetAllUsersRequest {
+  string role = 1;                   // MEMBER, TRAINER or ADMIN; empty = all users
+}
 
 message UserListResponse {
   repeated User users = 1;    // "repeated" = a list
+}
+
+message GetUserRequest {
+  int32 id = 1;
+}
+
+message UpdateUserRequest {
+  int32 id = 1;
+  string name = 2;
+  string email = 3;
+  string phone = 4;
+  string date_of_birth = 5;          // members only
+  string membership_end_date = 6;    // members only
+}
+
+message SetUserActiveRequest {
+  int32 id = 1;
+  bool active = 2;                   // false = deactivate the account
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message Membership {
+  int32 member_id = 1;
+  string start_date = 2;
+  string end_date = 3;
+  bool active = 4;                   // false = ended, the member can not book classes
+  int32 classes_used_this_week = 5;
+  int32 classes_left_this_week = 6;
+}
+
+message MembershipResponse {
+  Membership membership = 1;
 }
