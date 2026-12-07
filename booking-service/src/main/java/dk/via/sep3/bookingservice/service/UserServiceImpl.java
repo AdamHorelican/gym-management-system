@@ -47,7 +47,7 @@ public class UserServiceImpl implements UserService {
   @Override
   public UserDTO login(String email, String password) {
     User user = isBlank(email) ? null : userRepository.findByEmail(email.trim().toLowerCase());
-    if (user == null || !PasswordHasher.matches(password, user.getPasswordHash())) { {
+    if (user == null || !PasswordHasher.matches(password, user.getPasswordHash())) {
       throw new LoginFailedException("Wrong email or password.");
     }
     if (!user.isActive()) {
@@ -79,11 +79,11 @@ public class UserServiceImpl implements UserService {
         throw new InvalidInputException("The membership end date can not be in the past.");
       }
       checkDateOfBirth(dto.dateOfBirth());
-      user = new Member(null, name, email, phone, dto.password(), true, dto.dateOfBirth());
+      user = new Member(null, name, email, phone, passwordHash, true, dto.dateOfBirth());
     } else if (role.equals("TRAINER")) {
-      user = new Trainer(null, name, email, phone, dto.password(), true);
+      user = new Trainer(null, name, email, phone, passwordHash, true);
     } else if (role.equals("ADMIN")) {
-      user = new Admin(null, name, email, phone, dto.password(), true);
+      user = new Admin(null, name, email, phone, passwordHash, true);
     } else {
       throw new InvalidInputException("The role must be MEMBER, TRAINER or ADMIN.");
     }

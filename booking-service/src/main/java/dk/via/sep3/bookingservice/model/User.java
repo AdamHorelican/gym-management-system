@@ -48,7 +48,7 @@ public abstract class User {
   public void setPhone(String phone) { this.phone = phone; }
 
   public String getPasswordHash() { return passwordHash; }
-  public void setPassword(String password) { this.passwordHash = password; }
+  public void setPasswordHash(String password) { this.passwordHash = password; }
 
   public boolean isActive() { return isActive; }
   public void setActive(boolean active) { isActive = active; }
