@@ -18,7 +18,6 @@ public class NotificationServiceImpl : INotificationService
         this.log = log;
     }
 
-    // an event came from RabbitMQ: save it for the app, then send the email
     public async Task HandleEventAsync(NotificationEvent notificationEvent)
     {
         Notification notification = new Notification(notificationEvent.MemberId, notificationEvent.Type,
@@ -34,18 +33,15 @@ public class NotificationServiceImpl : INotificationService
         }
         catch (Exception e)
         {
-            // the notification is already saved in the app, so a failed email does not stop it
             log.LogWarning("Could not send email to {Email}: {Error}", notificationEvent.MemberEmail, e.Message);
         }
     }
 
-    // the member's notifications, newest first
     public async Task<List<Notification>> GetNotificationsAsync(int memberId)
     {
         return await notificationRepository.GetByMemberAsync(memberId);
     }
 
-    // "Mark all as read" on the website
     public async Task<int> MarkAllAsReadAsync(int memberId)
     {
         return await notificationRepository.MarkAllAsReadAsync(memberId);

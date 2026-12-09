@@ -13,7 +13,6 @@ public class NotificationRepository : INotificationRepository
         this.context = context;
     }
 
-    // save a new notification
     public async Task<Notification> AddAsync(Notification notification)
     {
         context.Notifications.Add(notification);
@@ -21,7 +20,6 @@ public class NotificationRepository : INotificationRepository
         return notification;
     }
 
-    // all notifications of one member, newest first
     public async Task<List<Notification>> GetByMemberAsync(int memberId)
     {
         return await context.Notifications
@@ -31,7 +29,6 @@ public class NotificationRepository : INotificationRepository
             .ToListAsync();
     }
 
-    // mark every unread notification of the member as read; returns how many were changed
     public async Task<int> MarkAllAsReadAsync(int memberId)
     {
         return await context.Notifications

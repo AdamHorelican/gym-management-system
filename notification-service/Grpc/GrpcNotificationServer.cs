@@ -3,8 +3,6 @@ using GymNotification.Service;
 
 namespace GymNotification.Grpc;
 
-// the gRPC server the API Gateway calls (port 9092)
-// NotificationService.NotificationServiceBase is generated from proto/notification.proto
 public class GrpcNotificationServer : NotificationService.NotificationServiceBase
 {
     private readonly INotificationService notificationService;
@@ -14,7 +12,6 @@ public class GrpcNotificationServer : NotificationService.NotificationServiceBas
         this.notificationService = notificationService;
     }
 
-    // the member's notifications, newest first, and how many are unread
     public override async Task<NotificationListResponse> GetNotifications(GetNotificationsRequest request,
         ServerCallContext context)
     {
@@ -29,7 +26,6 @@ public class GrpcNotificationServer : NotificationService.NotificationServiceBas
         return response;
     }
 
-    // "Mark all as read"
     public override async Task<MarkAllAsReadResponse> MarkAllAsRead(MarkAllAsReadRequest request,
         ServerCallContext context)
     {
@@ -37,7 +33,6 @@ public class GrpcNotificationServer : NotificationService.NotificationServiceBas
         return new MarkAllAsReadResponse { Marked = marked };
     }
 
-    // Model.Notification is our database class; Notification is the generated gRPC message
     private static Notification MapToGrpc(Model.Notification notification)
     {
         return new Notification

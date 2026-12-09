@@ -6,7 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
-  <!-- the shared proto file in the repo's proto folder; C# generates the gRPC server from it -->
   <ItemGroup>
     <Protobuf Include="../proto/notification.proto" GrpcServices="Server" Link="Protos/notification.proto" />
   </ItemGroup>

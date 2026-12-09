@@ -1,21 +1,18 @@
 syntax = "proto3";
 
-option java_multiple_files = true;                   // one Java file per message
-option csharp_namespace = "GymNotification.Grpc";    // generated C# classes go into this namespace
-package dk.via.sep3.generated;                       // generated Java classes go into this package
+option java_multiple_files = true;
+option csharp_namespace = "GymNotification.Grpc";
+package dk.via.sep3.generated;
 
-// in-app notifications (Notification Service, C#, gRPC port 9092)
-// the API Gateway calls this service; the notifications themselves come from RabbitMQ
-// dates are text in the form "2026-12-07T17:00:00"
 service NotificationService {
-  rpc GetNotifications(GetNotificationsRequest) returns (NotificationListResponse);   // newest first
+  rpc GetNotifications(GetNotificationsRequest) returns (NotificationListResponse);
   rpc MarkAllAsRead(MarkAllAsReadRequest) returns (MarkAllAsReadResponse);
 }
 
 message Notification {
   int32 id = 1;
   int32 member_id = 2;
-  string type = 3;                   // BOOKING_CONFIRMED, MOVED_FROM_WAITING_LIST, CLASS_CANCELLED or PLAN_READY
+  string type = 3;
   string title = 4;
   string message = 5;
   string created_at = 6;
@@ -28,7 +25,7 @@ message GetNotificationsRequest {
 
 message NotificationListResponse {
   repeated Notification notifications = 1;
-  int32 unread_count = 2;            // for the bell icon on the website
+  int32 unread_count = 2;
 }
 
 message MarkAllAsReadRequest {
@@ -36,5 +33,5 @@ message MarkAllAsReadRequest {
 }
 
 message MarkAllAsReadResponse {
-  int32 marked = 1;                  // how many notifications were marked as read
+  int32 marked = 1;
 }
