@@ -26,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -98,10 +100,15 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public List<UserDTO> getAllUsers(String role) {
+    Map<Integer, LocalDate> membershipEnds = new HashMap<>();
+    for (Membership membership : membershipRepository.findAllWithMember()) {
+      membershipEnds.put(membership.getMember().getUserId(), membership.getEndDate());
+    }
+
     List<UserDTO> users = new ArrayList<>();
     for (User user : userRepository.findAll(Sort.by("name"))) {
       if (isBlank(role) || user.getRole().equalsIgnoreCase(role.trim())) {
-        users.add(mapToUserDTO(user));
+        users.add(mapToUserDTO(user, membershipEnds.get(user.getUserId())));
       }
     }
     return users;
@@ -224,15 +231,18 @@ public class UserServiceImpl implements UserService {
   }
 
   private UserDTO mapToUserDTO(User user) {
-    LocalDate dateOfBirth = null;
     LocalDate membershipEndDate = null;
     if (user instanceof Member member) {
-      dateOfBirth = member.getDateOfBirth();
       Membership membership = membershipRepository.findByMember(member);
       if (membership != null) {
         membershipEndDate = membership.getEndDate();
       }
     }
+    return mapToUserDTO(user, membershipEndDate);
+  }
+
+  private UserDTO mapToUserDTO(User user, LocalDate membershipEndDate) {
+    LocalDate dateOfBirth = user instanceof Member member ? member.getDateOfBirth() : null;
     return new UserDTO(user.getUserId(), user.getRole(), user.getName(), user.getEmail(), user.getPhone(),
         user.isActive(), dateOfBirth, membershipEndDate);
   }
