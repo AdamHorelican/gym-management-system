@@ -1,21 +1,23 @@
 package dk.via.sep3.apigateway.controller;
 
-import dk.via.sep3.apigateway.dto.UserDTO;
-import dk.via.sep3.apigateway.exception.GrpcErrorMapper;
-import dk.via.sep3.apigateway.security.RequiresRole;
+import dk.via.sep3.apigateway.dto.CreateUserDTO;
+import dk.via.sep3.apigateway.dto.UpdateUserDTO;
 import dk.via.sep3.apigateway.service.UserService;
-import io.grpc.StatusRuntimeException;
+import dk.via.sep3.apigateway.security.AuthInterceptor;
+import dk.via.sep3.apigateway.security.CurrentUser;
+import dk.via.sep3.apigateway.security.RequiresRole;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.net.URI;
-import java.util.List;
+import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.created;
+import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.noContent;
+import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.ok;
 
 @RestController
-@RequiresRole("ADMIN")
 @RequestMapping("/api/v1/users")
+@RequiresRole("ADMIN")
 public class UserController {
   private final UserService userService;
 
@@ -25,26 +27,29 @@ public class UserController {
   }
 
   @GetMapping("/all")
-  public ResponseEntity<?> getAllUsers() {
-    try {
-      return ResponseEntity.ok(userService.getAllUsers());
-    } catch (StatusRuntimeException e) {
-      return GrpcErrorMapper.toResponse(e);
-    }
+  public ResponseEntity<?> getAllUsers(@RequestParam(required = false) String role,
+      @RequestParam(required = false) String search) {
+    return ok(() -> userService.getAllUsers(role, search));
   }
 
-  @PostMapping("/")
-  public ResponseEntity<?> addUser(@RequestBody UserDTO user) {
-    if (user.name() == null || user.email() == null) {
-      return ResponseEntity.badRequest().build();   // 400
-    }
-    try {
-      UserDTO created = userService.addUser(user);
-      URI location = ServletUriComponentsBuilder.fromCurrentRequest()
-          .path("{id}").buildAndExpand(created.id()).toUri();
-      return ResponseEntity.created(location).body(created);   // 201 + the new user
-    } catch (StatusRuntimeException e) {
-      return GrpcErrorMapper.toResponse(e);
-    }
+  @GetMapping("/{id}")
+  public ResponseEntity<?> getUser(@PathVariable int id) {
+    return ok(() -> userService.getUser(id));
+  }
+
+  @PostMapping({"", "/"})
+  public ResponseEntity<?> addUser(@RequestBody CreateUserDTO user) {
+    return created(() -> userService.addUser(user));
+  }
+
+  @PutMapping("/{id}")
+  public ResponseEntity<?> updateUser(@PathVariable int id, @RequestBody UpdateUserDTO user) {
+    return ok(() -> userService.updateUser(id, user));
+  }
+
+  // active=false deactivates the account, active=true activates it again
+  @PutMapping("/{id}/active")
+  public ResponseEntity<?> setUserActive(@PathVariable int id, @RequestParam boolean active) {
+    return ok(() -> userService.setUserActive(id, active));
   }
 }
