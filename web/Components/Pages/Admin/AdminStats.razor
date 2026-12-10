@@ -1,59 +1,103 @@
 @page "/admin/stats"
-@inject IGymService Gym
-
-@{
-    var stats = Gym.GetStats();
-    var maxBooked = Math.Max(1, stats.Max(s => s.Booked));
-    var totalBooked = stats.Sum(s => s.Booked);
-    var totalAttended = stats.Sum(s => s.Attended);
-    var rate = totalBooked == 0 ? 0 : (int)Math.Round(100.0 * totalAttended / totalBooked);
-    var avgAge = totalBooked == 0 ? 0 : (int)Math.Round(stats.Sum(s => (double)s.AvgAge * s.Booked) / totalBooked);
-}
+@inject IStatisticsService Statistics
 
 <div class="row between">
     <h1>Statistics</h1>
     <div style="min-width:180px">
         <label>Period</label>
-        <select><option>November 2026</option><option>October 2026</option><option>September 2026</option></select>
+        <select value="@monthsBack" @onchange="Change">
+            @for (var i = 0; i < 6; i++)
+            {
+                <option value="@i">@FirstOfMonth(i).ToString("MMMM yyyy")</option>
+            }
+        </select>
     </div>
 </div>
 
-<div class="stat-grid">
-    <div class="card"><span class="muted">Most popular</span><b>@stats.OrderByDescending(s => s.Booked).First().Name</b></div>
-    <div class="card"><span class="muted">Bookings</span><b>@totalBooked</b></div>
-    <div class="card"><span class="muted">Attendance rate</span><b>@rate%</b></div>
-    <div class="card"><span class="muted">Average age</span><b>@avgAge</b></div>
-</div>
+@if (message != null)
+{
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
+}
 
-<div class="cols-eq">
-    <div class="card">
-        <b>Booked and attended by class type</b>
-        <div class="muted small">□ Booked  ■ Attended</div>
-        <div class="chart">
-            @foreach (var s in stats)
-            {
-                <div class="grp">
-                    <div class="b1" style="height:@(150 * s.Booked / maxBooked)px" title="Booked @s.Booked"></div>
-                    <div class="b2" style="height:@(150 * s.Attended / maxBooked)px" title="Attended @s.Attended"></div>
+@if (stats != null)
+{
+    var types = stats.ClassTypes;
+    var maxBooked = Math.Max(1, types.Count == 0 ? 0 : types.Max(s => s.Bookings));
+
+    <div class="stat-grid">
+        <div class="card"><span class="muted">Most popular</span><b>@(stats.MostPopular ?? "-")</b></div>
+        <div class="card"><span class="muted">Bookings</span><b>@stats.TotalBookings</b></div>
+        <div class="card"><span class="muted">Attendance rate</span><b>@stats.AttendanceRate%</b></div>
+        <div class="card"><span class="muted">Average age</span><b>@stats.AverageAge</b></div>
+    </div>
+
+    @if (types.Count == 0)
+    {
+        <p class="muted">No classes have ended in this period yet. Only finished classes are counted.</p>
+    }
+    else
+    {
+        <div class="cols-eq">
+            <div class="card">
+                <b>Booked and attended by class type</b>
+                <div class="muted small">□ Booked  ■ Attended</div>
+                <div class="chart">
+                    @foreach (var s in types)
+                    {
+                        <div class="grp">
+                            <div class="b1" style="height:@(150 * s.Bookings / maxBooked)px" title="Booked @s.Bookings"></div>
+                            <div class="b2" style="height:@(150 * s.CheckIns / maxBooked)px" title="Attended @s.CheckIns"></div>
+                        </div>
+                    }
                 </div>
-            }
+                <div class="chart-labels">
+                    @foreach (var s in types) { <span>@s.ClassTypeName</span> }
+                </div>
+            </div>
+            <div class="card">
+                <b>Per class type, most popular first</b>
+                <table style="margin-top:8px">
+                    <thead><tr><th>Class</th><th>Bookings</th><th>Rate</th><th>Full</th><th>Age</th></tr></thead>
+                    <tbody>
+                    @foreach (var s in types.OrderByDescending(x => x.Bookings))
+                    {
+                        <tr><td>@s.ClassTypeName</td><td>@s.Bookings</td><td>@s.AttendanceRate%</td><td>@s.AverageFullPercent%</td><td>@s.AverageAge</td></tr>
+                    }
+                    </tbody>
+                </table>
+                <p class="muted small">Rate = checked in / booked. Full = average share of places booked. Age = average age of participants.</p>
+            </div>
         </div>
-        <div class="chart-labels">
-            @foreach (var s in stats) { <span>@s.Name</span> }
-        </div>
-    </div>
-    <div class="card">
-        <b>Per class type, most popular first</b>
-        <table style="margin-top:8px">
-            <thead><tr><th>Class</th><th>Bookings</th><th>Rate</th><th>Full</th><th>Age</th></tr></thead>
-            <tbody>
-            @foreach (var s in stats.OrderByDescending(x => x.Booked))
-            {
-                <tr><td>@s.Name</td><td>@s.Booked</td><td>@s.Rate%</td><td>@s.FullPercent%</td><td>@s.AvgAge</td></tr>
-            }
-            </tbody>
-        </table>
-        <p class="muted small">Rate = checked in / booked. Full = average share of places booked. Age = average age of participants.</p>
-    </div>
-</div>
-<p class="muted small">Sample data. These numbers become real when the statistics service exists.</p>
+    }
+}
+
+@code {
+    private StatisticsDto? stats;
+    private int monthsBack;
+    private string? message;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private static DateTime FirstOfMonth(int monthsBack) =>
+        new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-monthsBack);
+
+    private async Task Change(ChangeEventArgs e)
+    {
+        monthsBack = int.Parse(e.Value!.ToString()!);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var from = FirstOfMonth(monthsBack);
+        try
+        {
+            stats = await Statistics.GetStatisticsAsync(from, from.AddMonths(1).AddDays(-1));
+            message = null;
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+    }
+}

@@ -2,12 +2,12 @@ using GymWeb.Models;
 
 namespace GymWeb.Services;
 
+// admin only
 public interface IUserService
 {
-    Task<List<AppUser>> GetUsersAsync();
-
-    // Id 0 creates a new user; returns an error message, or null on success
-    Task<string?> SaveUserAsync(AppUser user);
-
-    Task<string?> SetActiveAsync(int id, bool active);
+    Task<List<UserDto>> GetUsersAsync(string? role = null);
+    Task<UserDto> GetUserAsync(int id);
+    Task<UserDto> CreateUserAsync(CreateUserRequest user);
+    Task<UserDto> UpdateUserAsync(int id, UpdateUserRequest user);
+    Task<UserDto> SetActiveAsync(int id, bool active);
 }

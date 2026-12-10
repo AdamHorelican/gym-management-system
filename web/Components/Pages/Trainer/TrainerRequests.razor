@@ -1,14 +1,16 @@
 @page "/trainer/requests"
-@inject AuthState Auth
-@inject IGymService Gym
+@inject IWorkoutService Workout
 @inject NavigationManager Nav
 
-@{
-    var list = Gym.GetRequestsForTrainer(Auth.User!.Id);
-    var sel = list.FirstOrDefault(r => r.Id == selectedId) ?? list.FirstOrDefault();
+<h1>Plan requests</h1>
+<p class="muted">Requests go to the active trainer with the fewest unfinished requests.</p>
+
+@if (message != null)
+{
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
 }
 
-<h1>Plan requests</h1>
+@{ var sel = list.FirstOrDefault(r => r.Id == selectedId) ?? list.FirstOrDefault(); }
 
 <table>
     <thead><tr><th>Member</th><th>Goal</th><th>Level</th><th>Days</th><th>Received</th><th>Status</th><th>Action</th></tr></thead>
@@ -18,17 +20,17 @@
         <tr class="@(sel?.Id == r.Id ? "sel" : "")" style="cursor:pointer" @onclick="() => selectedId = r.Id">
             <td>@r.MemberName</td>
             <td>@r.Goal</td>
-            <td>@r.Level</td>
+            <td>@r.ExperienceLevel</td>
             <td>@r.DaysPerWeek</td>
             <td>@r.Received.ToString("d MMM")</td>
-            <td><StatusTag Text="@r.Status" /></td>
-            <td><button class="btn btn-sm" @onclick="() => OpenPlan(r)" @onclick:stopPropagation="true">@ActionText(r)</button></td>
+            <td><StatusTag Text="@StatusText(r)" /></td>
+            <td><button class="btn btn-sm" @onclick="() => Open(r)" @onclick:stopPropagation="true">@ActionText(r)</button></td>
         </tr>
     }
     </tbody>
 </table>
 
-@if (list.Count == 0)
+@if (!loading && list.Count == 0)
 {
     <p class="muted">No plan requests are assigned to you.</p>
 }
@@ -39,23 +41,55 @@
         <h2>Request from @sel.MemberName</h2>
         <div class="grid2">
             <div><label>Goal</label>@sel.Goal</div>
-            <div><label>Experience level</label>@sel.Level</div>
+            <div><label>Experience level</label>@sel.ExperienceLevel</div>
             <div><label>Days per week</label>@sel.DaysPerWeek</div>
             <div><label>Injuries or limitations</label>@(string.IsNullOrWhiteSpace(sel.Limitations) ? "-" : sel.Limitations)</div>
             <div><label>Other notes</label>@(string.IsNullOrWhiteSpace(sel.Notes) ? "-" : sel.Notes)</div>
         </div>
-        <p style="text-align:right"><button class="btn btn-dark" @onclick="() => OpenPlan(sel)">@ActionText(sel)</button></p>
+        <p style="text-align:right"><button class="btn btn-dark" @onclick="() => Open(sel)">@ActionText(sel)</button></p>
     </div>
 }
 
 @code {
+    private List<PlanRequestDto> list = new();
     private int selectedId;
+    private bool loading = true;
+    private string? message;
 
-    private static string ActionText(PlanRequest r) => r.Status == "Plan ready" ? "View" : "Create plan";
-
-    private void OpenPlan(PlanRequest r)
+    protected override async Task OnInitializedAsync()
     {
-        var plan = r.Status == "Plan ready" ? Gym.GetPlanForRequest(r.Id) : null;
-        Nav.NavigateTo(plan != null ? $"/trainer/plans?plan={plan.Id}" : $"/trainer/plans?request={r.Id}");
+        try
+        {
+            list = await Workout.GetAssignedRequestsAsync();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        loading = false;
+    }
+
+    private static bool Ready(PlanRequestDto r) => r.Status == "PLAN_READY";
+    private static string StatusText(PlanRequestDto r) => Ready(r) ? "Plan ready" : "New";
+    private static string ActionText(PlanRequestDto r) => Ready(r) ? "View plan" : "Create plan";
+
+    private async Task Open(PlanRequestDto r)
+    {
+        if (!Ready(r))
+        {
+            Nav.NavigateTo($"/trainer/plans?request={r.Id}");
+            return;
+        }
+        // a member has one plan, so the finished plan is the member's current plan
+        try
+        {
+            var plan = (await Workout.GetPlansAsync()).FirstOrDefault(p => p.MemberId == r.MemberId);
+            if (plan != null) Nav.NavigateTo($"/trainer/plans?plan={plan.Id}");
+            else message = "This member's plan was replaced by a newer plan from another trainer.";
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
     }
 }

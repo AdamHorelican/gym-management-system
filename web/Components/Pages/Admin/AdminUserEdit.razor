@@ -4,22 +4,21 @@
 @inject NavigationManager Nav
 
 <p><a href="/admin/users">‹ Back to users</a></p>
-<h1>@(Id == null ? "Create" : "Edit") @(role == Role.Trainer ? "trainer" : "member")</h1>
+<h1>@(Id == null ? "Create" : "Edit") @(role == "TRAINER" ? "trainer" : "member")</h1>
 
 <div class="card" style="max-width:700px">
     @if (Id == null)
     {
         <div class="tabs">
-            <button class="btn @(role == Role.Member ? "on" : "")" @onclick="() => role = Role.Member">Member</button>
-            <button class="btn @(role == Role.Trainer ? "on" : "")" @onclick="() => role = Role.Trainer">Trainer</button>
+            <button class="btn @(role == "MEMBER" ? "on" : "")" @onclick="@(() => role = "MEMBER")">Member</button>
+            <button class="btn @(role == "TRAINER" ? "on" : "")" @onclick="@(() => role = "TRAINER")">Trainer</button>
         </div>
     }
     <div class="grid2">
-        <div><label>First name</label><input @bind="first" /></div>
-        <div><label>Last name</label><input @bind="last" /></div>
+        <div><label>Name</label><input @bind="name" /></div>
         <div><label>Email</label><input type="email" placeholder="name@example.com" @bind="email" /></div>
         <div><label>Phone number</label><input @bind="phone" /></div>
-        @if (role == Role.Member)
+        @if (role == "MEMBER")
         {
             <div><label>Date of birth</label><input type="date" @bind="dob" /></div>
             <div><label>Membership ends</label><input type="date" @bind="ends" /></div>
@@ -28,21 +27,16 @@
         {
             <div><label>Temporary password</label><input type="password" @bind="tempPassword" /></div>
         }
-        @if (role == Role.Member && Id == null)
+        @if (role == "MEMBER" && Id == null)
         {
             <div><label>&nbsp;</label><label style="color:inherit"><input type="checkbox" @bind="payment" /> Payment received</label></div>
         }
-        @if (role == Role.Trainer)
-        {
-            <div><label>Status</label>
-                <select @bind="active"><option value="true">Active</option><option value="false">Inactive</option></select></div>
-        }
     </div>
-    <p class="muted small">@(role == Role.Member ? "Only for people who have paid." : "Trainers do not need a membership.")</p>
+    <p class="muted small">@(role == "MEMBER" ? "Only for people who have paid." : "Trainers do not need a membership.")</p>
     @if (error != null) { <p class="error">@error</p> }
     <div style="text-align:right">
         <button class="btn" @onclick="Discard">Discard</button>
-        <button class="btn btn-dark" @onclick="Save">Save account</button>
+        <button class="btn btn-dark" disabled="@busy" @onclick="Save">Save account</button>
     </div>
 </div>
 
@@ -50,50 +44,68 @@
     [Parameter] public int? Id { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "role")] public string? RoleName { get; set; }
 
-    private Role role = Role.Member;
-    private string first = "", last = "", email = "", phone = "", tempPassword = "";
+    private string role = "MEMBER";
+    private string name = "", email = "", phone = "", tempPassword = "";
     private DateTime? dob;
     private DateTime? ends = DateTime.Today.AddMonths(1);
-    private bool payment, active = true;
+    private bool payment;
     private string? error;
+    private bool busy;
 
     protected override async Task OnInitializedAsync()
     {
         if (Id is int id)
         {
-            var u = (await Users.GetUsersAsync()).FirstOrDefault(x => x.Id == id);
-            if (u == null) return;
-            role = u.Role;
-            first = u.FirstName; last = u.LastName; email = u.Email; phone = u.Phone;
-            dob = u.DateOfBirth; ends = u.MembershipEnds; active = u.Active;
+            try
+            {
+                var u = await Users.GetUserAsync(id);
+                role = u.Role;
+                name = u.Name;
+                email = u.Email;
+                phone = u.Phone;
+                dob = u.Birthday;
+                ends = u.MembershipEnd;
+            }
+            catch (GatewayException e)
+            {
+                error = e.Message;
+            }
         }
         else if (RoleName == "trainer")
         {
-            role = Role.Trainer;
+            role = "TRAINER";
         }
     }
 
     private async Task Save()
     {
-        if (string.IsNullOrWhiteSpace(first) || string.IsNullOrWhiteSpace(email))
+        if (Id == null && role == "MEMBER" && !payment)
         {
-            error = "First name and email are required.";
+            error = "A member account can only be created after payment.";
             return;
         }
-        if (Id == null && role == Role.Member && !payment)
+        busy = true;
+        error = null;
+        var member = role == "MEMBER";
+        try
         {
-            error = "Confirm that payment was received before creating a member.";
-            return;
+            if (Id is int id)
+            {
+                await Users.UpdateUserAsync(id, new UpdateUserRequest(name, email, phone,
+                    member ? ApiDates.ToApi(dob) : null, member ? ApiDates.ToApi(ends) : null));
+            }
+            else
+            {
+                await Users.CreateUserAsync(new CreateUserRequest(role, name, email, phone, tempPassword,
+                    member ? ApiDates.ToApi(dob) : null, member ? ApiDates.ToApi(ends) : null));
+            }
+            Nav.NavigateTo("/admin/users");
         }
-
-        var u = new AppUser
+        catch (GatewayException e)
         {
-            Id = Id ?? 0, FirstName = first.Trim(), LastName = last.Trim(), Email = email.Trim(), Phone = phone,
-            Role = role, DateOfBirth = role == Role.Member ? dob : null,
-            MembershipEnds = role == Role.Member ? ends : null, Active = active
-        };
-        error = await Users.SaveUserAsync(u);
-        if (error == null) Nav.NavigateTo("/admin/users");
+            error = e.Message;
+        }
+        busy = false;
     }
 
     private void Discard() => Nav.NavigateTo("/admin/users");

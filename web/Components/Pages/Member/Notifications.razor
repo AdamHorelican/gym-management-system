@@ -1,46 +1,81 @@
 @page "/notifications"
-@inject AuthState Auth
-@inject IGymService Gym
+@inject INotificationService NotificationService
 @inject NavigationManager Nav
-
-@{ var list = Gym.GetNotifications(Auth.User!.Id); }
 
 <div class="row between">
     <div>
         <h1>Notifications</h1>
         <div class="muted">You also get these by email.</div>
     </div>
-    <button class="btn btn-sm" @onclick="MarkAll">Mark all as read</button>
+    <button class="btn btn-sm" disabled="@(list.All(n => n.Read))" @onclick="MarkAll">Mark all as read</button>
 </div>
+
+@if (message != null)
+{
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
+}
 
 @foreach (var n in list)
 {
     <div class="note-item @(n.Read ? "" : "unread")">
         <div>
             <b>@(n.Read ? "" : "● ")@n.Title</b>
-            <div>@n.Text</div>
-            @if (n.Link != null)
+            <div>@n.Message</div>
+            @if (LinkOf(n) is string link)
             {
-                <button class="btn btn-sm" style="margin-top:6px" @onclick="() => Open(n)">View</button>
+                <button class="btn btn-sm" style="margin-top:6px" @onclick="() => Nav.NavigateTo(link)">View</button>
             }
         </div>
-        <span class="muted small">@When(n.Time)</span>
+        <span class="muted small">@When(n.CreatedAt)</span>
     </div>
 }
-@if (list.Count == 0)
+@if (!loading && list.Count == 0)
 {
     <p class="muted">No notifications.</p>
 }
 
 @code {
-    private void MarkAll() => Gym.MarkAllRead(Auth.User!.Id);
+    private List<NotificationDto> list = new();
+    private bool loading = true;
+    private string? message;
 
-    private void Open(AppNotification n)
+    protected override async Task OnInitializedAsync()
     {
-        n.Read = true;
-        Nav.NavigateTo(n.Link!);
+        try
+        {
+            list = (await NotificationService.GetMyNotificationsAsync()).Notifications;
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        loading = false;
     }
 
-    private static string When(DateTime t) =>
-        t.Date == DateTime.Today ? $"Today {t:HH:mm}" : t.ToString("d MMM HH:mm");
+    private async Task MarkAll()
+    {
+        try
+        {
+            await NotificationService.MarkAllAsReadAsync();
+            // navigating to the same page reloads the list and the bell count in the layout
+            Nav.NavigateTo("/notifications", forceLoad: false, replace: true);
+            list = (await NotificationService.GetMyNotificationsAsync()).Notifications;
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+    }
+
+    private static string? LinkOf(NotificationDto n) => n.Type switch
+    {
+        "PLAN_READY" => "/my-plan",
+        _ => "/my-bookings"
+    };
+
+    private static string When(string createdAt)
+    {
+        var t = DateTime.Parse(createdAt, System.Globalization.CultureInfo.InvariantCulture);
+        return t.Date == DateTime.Today ? $"Today {t:HH:mm}" : t.ToString("d MMM HH:mm");
+    }
 }

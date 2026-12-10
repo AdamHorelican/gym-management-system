@@ -45,9 +45,8 @@ public class AuthState(IHttpClientFactory httpFactory)
             User = new AppUser
             {
                 Id = login.UserId,
-                FirstName = login.Name,
-                Role = Enum.TryParse<Role>(login.Role, true, out var role) ? role : Role.Member,
-                Active = true
+                Name = login.Name,
+                Role = Enum.TryParse<Role>(login.Role, true, out var role) ? role : Role.Member
             };
             Changed?.Invoke();
             return null;
@@ -57,8 +56,6 @@ public class AuthState(IHttpClientFactory httpFactory)
             return "The system is not available right now. Please try again later.";
         }
     }
-
-    public void Refresh(AppUser u) => User = u;
 
     public void Logout()
     {

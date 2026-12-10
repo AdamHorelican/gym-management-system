@@ -10,7 +10,7 @@ public class GatewayException(string message, HttpStatusCode status) : Exception
 }
 
 // every failed call throws a GatewayException with the gateway's own message, ready to show to the user
-public class GatewayClient(HttpClient http, AuthState auth)
+public class GatewayClient(HttpClient http, AuthState auth, ILogger<GatewayClient> logger)
 {
     private const string NotAvailable = "The system is not available right now. Please try again later.";
 
@@ -39,8 +39,9 @@ public class GatewayClient(HttpClient http, AuthState auth)
         {
             response = await http.SendAsync(request);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException e)
         {
+            logger.LogWarning(e, "Gateway call {Method} {Url} failed", method, url);
             throw new GatewayException(NotAvailable, HttpStatusCode.ServiceUnavailable);
         }
 

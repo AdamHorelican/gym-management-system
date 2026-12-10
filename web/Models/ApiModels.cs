@@ -20,6 +20,7 @@ public record ClassDto(int Id, int ClassTypeId, string ClassTypeName, int Traine
     public DateTime Start => ApiDates.Parse(Date, StartTime);
     public DateTime End => ApiDates.Parse(Date, EndTime);
     public bool Cancelled => Status == "CANCELLED";
+    public string StatusText => Status switch { "CANCELLED" => "Cancelled", "FULL" => "Full", _ => "Open" };
 }
 
 public record BookingDto(int Id, int ClassId, string ClassTypeName, string TrainerName, string Date, string StartTime,
@@ -52,5 +53,59 @@ public static class ApiDates
 
     public static string ToApi(DateTime date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    public static DateTime? ParseDate(string? date) =>
+        string.IsNullOrEmpty(date) ? null : DateTime.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static string? ToApi(DateTime? date) => date == null ? null : ToApi(date.Value);
+
     public static DateTime Monday(DateTime d) => d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7));
 }
+
+public record UserDto(int Id, string Name, string Email, string Role, string Phone, bool Active,
+    string? DateOfBirth, string? MembershipEndDate)
+{
+    public DateTime? MembershipEnd => ApiDates.ParseDate(MembershipEndDate);
+    public DateTime? Birthday => ApiDates.ParseDate(DateOfBirth);
+}
+
+public record CreateUserRequest(string Role, string Name, string Email, string Phone, string Password,
+    string? DateOfBirth, string? MembershipEndDate);
+
+public record UpdateUserRequest(string Name, string Email, string Phone, string? DateOfBirth, string? MembershipEndDate);
+
+public record SaveClassTypeRequest(string Name, string Description, bool? Active);
+
+// TrainerId is only used when an admin schedules
+public record SaveClassRequest(int ClassTypeId, int? TrainerId, string Date, string StartTime, string EndTime,
+    int Capacity);
+
+public record ParticipantsDto(List<BookingDto> Bookings, List<WaitingEntryDto> WaitingList);
+
+public record PlanRequestDto(int Id, int MemberId, string MemberName, int TrainerId, string Goal,
+    string ExperienceLevel, int DaysPerWeek, string? Limitations, string? Notes, string Status, string RequestedAt,
+    string? FinishedAt)
+{
+    public DateTime Received => DateTime.Parse(RequestedAt, CultureInfo.InvariantCulture);
+}
+
+public record NewPlanRequest(string Goal, string ExperienceLevel, int DaysPerWeek, string Limitations, string Notes);
+
+public record ExerciseDto(int? Id, string Name, int? Sets, int? Repetitions, double? Weight, int? RestPeriod,
+    string? Notes);
+
+public record WorkoutPlanDto(int Id, int MemberId, string MemberName, int TrainerId, string TrainerName, string Title,
+    string? Goal, string? Notes, string UpdatedAt, List<ExerciseDto> Exercises)
+{
+    public DateTime Updated => DateTime.Parse(UpdatedAt, CultureInfo.InvariantCulture);
+}
+
+public record SavePlanRequest(string Title, string Goal, string Notes, List<ExerciseDto> Exercises);
+
+// Plan is null if the member has no plan; CanRequestFrom is null if a new plan can be requested now
+public record MyPlanDto(WorkoutPlanDto? Plan, bool HasWaitingRequest, string? CanRequestFrom);
+
+public record ClassTypeStatisticsDto(int ClassTypeId, string ClassTypeName, int Classes, int Bookings, int CheckIns,
+    int AttendanceRate, int AverageFullPercent, int AverageAge);
+
+public record StatisticsDto(string? MostPopular, int TotalBookings, int AttendanceRate, int AverageAge,
+    List<ClassTypeStatisticsDto> ClassTypes);
