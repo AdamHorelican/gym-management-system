@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.BookingDTO;
 import dk.via.sep3.apigateway.dto.FitnessClassDTO;
 import dk.via.sep3.apigateway.dto.ParticipantsDTO;
@@ -206,15 +207,15 @@ public class FitnessClassServiceImpl implements FitnessClassService {
   }
 
   private FitnessClassServiceGrpc.FitnessClassServiceBlockingStub classStub() {
-    return classStub.withDeadlineAfter(5, TimeUnit.SECONDS);
+    return classStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 
   private BookingServiceGrpc.BookingServiceBlockingStub bookingStub() {
-    return bookingStub.withDeadlineAfter(5, TimeUnit.SECONDS);
+    return bookingStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 
   private UserServiceGrpc.UserServiceBlockingStub userStub() {
-    return userStub.withDeadlineAfter(5, TimeUnit.SECONDS);
+    return userStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 
   private FitnessClassDTO mapToDTO(FitnessClass c, String myStatus, Integer myPosition) {
