@@ -5,10 +5,39 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 // turns a gRPC error from a service into an HTTP answer with the service's own message
 public final class GrpcErrorMapper {
   private GrpcErrorMapper() {
+  }
+
+  // 200 with the result, or the mapped error
+  public static ResponseEntity<?> ok(Supplier<?> call) {
+    try {
+      return ResponseEntity.ok(call.get());
+    } catch (StatusRuntimeException e) {
+      return toResponse(e);
+    }
+  }
+
+  // 201 with the created object, or the mapped error
+  public static ResponseEntity<?> created(Supplier<?> call) {
+    try {
+      return ResponseEntity.status(HttpStatus.CREATED).body(call.get());
+    } catch (StatusRuntimeException e) {
+      return toResponse(e);
+    }
+  }
+
+  // 204 without a body, or the mapped error
+  public static ResponseEntity<?> noContent(Runnable call) {
+    try {
+      call.run();
+      return ResponseEntity.noContent().build();
+    } catch (StatusRuntimeException e) {
+      return toResponse(e);
+    }
   }
 
   public static ResponseEntity<Map<String, String>> toResponse(StatusRuntimeException e) {
