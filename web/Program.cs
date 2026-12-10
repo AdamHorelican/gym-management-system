@@ -14,8 +14,9 @@ var gatewayUrl = new Uri(builder.Configuration["Gateway:BaseUrl"] ?? "http://loc
 builder.Services.AddHttpClient("gateway", c => c.BaseAddress = gatewayUrl);
 builder.Services.AddHttpClient<GatewayClient>(c => c.BaseAddress = gatewayUrl);
 builder.Services.AddScoped<AuthState>();
+builder.Services.AddScoped<IMemberService, GatewayMemberService>();
 
-// TODO: pages that are not connected to the gateway yet still use the in-memory mock
+// TODO: the trainer and admin pages still use the in-memory mock
 builder.Services.AddSingleton<IGymService, MockGymService>();
 builder.Services.AddSingleton<IUserService, MockUserService>();
 
