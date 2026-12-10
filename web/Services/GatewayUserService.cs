@@ -3,7 +3,6 @@ using GymWeb.Models;
 
 namespace GymWeb.Services;
 
-/// <summary>Talks to the Java API gateway: GET /api/v1/users/all and POST /api/v1/users/.</summary>
 public class GatewayUserService(HttpClient http) : IUserService
 {
     private record UserDto(int? Id, string? Name, string? Email, string? Role);
@@ -17,7 +16,7 @@ public class GatewayUserService(HttpClient http) : IUserService
         }
         catch (HttpRequestException)
         {
-            return new List<AppUser>(); // gateway not running
+            return new List<AppUser>();
         }
     }
 

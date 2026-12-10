@@ -9,21 +9,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
-// Everything the gateway does not support yet is served by the in-memory mock.
-builder.Services.AddSingleton<IGymService, MockGymService>();
-
-// Users: real gateway calls when Gateway:UseMockData is false, otherwise mock data.
-if (builder.Configuration.GetValue<bool>("Gateway:UseMockData"))
-{
-    builder.Services.AddSingleton<IUserService, MockUserService>();
-}
-else
-{
-    var baseUrl = builder.Configuration["Gateway:BaseUrl"] ?? "http://localhost:8080";
-    builder.Services.AddHttpClient<IUserService, GatewayUserService>(c => c.BaseAddress = new Uri(baseUrl));
-}
-
+// the API gateway; Blazor Server calls it from the server, so CORS does not matter
+var gatewayUrl = new Uri(builder.Configuration["Gateway:BaseUrl"] ?? "http://localhost:8080");
+builder.Services.AddHttpClient("gateway", c => c.BaseAddress = gatewayUrl);
+builder.Services.AddHttpClient<GatewayClient>(c => c.BaseAddress = gatewayUrl);
 builder.Services.AddScoped<AuthState>();
+
+// TODO: pages that are not connected to the gateway yet still use the in-memory mock
+builder.Services.AddSingleton<IGymService, MockGymService>();
+builder.Services.AddSingleton<IUserService, MockUserService>();
 
 var app = builder.Build();
 

@@ -13,8 +13,6 @@ public class MockGymService : IGymService
 
     public MockGymService() => Seed();
 
-    // ---------------------------------------------------------------- classes
-
     public List<GymClass> GetClasses(DateTime from, DateTime to) =>
         _classes.Where(c => c.Start >= from && c.Start < to).OrderBy(c => c.Start).ToList();
 
@@ -39,7 +37,6 @@ public class MockGymService : IGymService
         if ((existing == null || existing.Start != c.Start) && c.Start < DateTime.Now)
             return "A class can't be scheduled in the past.";
 
-        // There is only one room: classes can not overlap.
         var clash = _classes.FirstOrDefault(o => o.Id != c.Id && !o.Cancelled && c.Start < o.End && o.Start < c.End);
         if (clash != null)
             return $"The room is already used by {clash.TypeName} on {clash.Start:ddd d MMM}, {clash.Start:HH:mm}–{clash.End:HH:mm}.";
@@ -62,7 +59,7 @@ public class MockGymService : IGymService
         existing.Start = c.Start;
         existing.End = c.End;
         existing.Capacity = c.Capacity;
-        PromoteWaiting(existing); // more places -> the first people on the waiting list move in
+        PromoteWaiting(existing);
         return null;
     }
 
@@ -74,12 +71,9 @@ public class MockGymService : IGymService
         foreach (var b in c.Bookings)
             Notify(b.MemberId, $"Class cancelled: {c.TypeName}",
                 $"{c.TypeName} on {c.Start:ddd d MMM} at {c.Start:HH:mm} has been cancelled.", null);
-        // All bookings and the waiting list are removed.
         c.Bookings.Clear();
         c.Waiting.Clear();
     }
-
-    // ---------------------------------------------------------------- class types
 
     public List<ClassType> GetClassTypes() => _types.OrderBy(t => t.Name).ToList();
 
@@ -98,8 +92,6 @@ public class MockGymService : IGymService
         existing.Active = t.Active;
         foreach (var c in _classes.Where(c => c.TypeId == t.Id)) c.TypeName = t.Name;
     }
-
-    // ---------------------------------------------------------------- member actions
 
     private static bool WaitingListOpen(GymClass c) =>
         c.Start - DateTime.Now > TimeSpan.FromHours(Rules.WaitingCloseHours);
@@ -175,7 +167,7 @@ public class MockGymService : IGymService
     public void LeaveWaiting(int memberId, int classId)
     {
         var c = GetClass(classId);
-        c?.Waiting.RemoveAll(x => x.MemberId == memberId); // the people behind move up automatically
+        c?.Waiting.RemoveAll(x => x.MemberId == memberId);
     }
 
     public string? CheckIn(int memberId, int classId)
@@ -197,11 +189,6 @@ public class MockGymService : IGymService
     public List<GymClass> WaitingFor(int memberId) =>
         _classes.Where(c => !c.Cancelled && c.Waiting.Any(b => b.MemberId == memberId)).OrderBy(c => c.Start).ToList();
 
-    /// <summary>
-    /// When a place is free more than 2 hours before the class, the first member on the waiting list is moved in
-    /// automatically (no accept/decline). Members who already used their 2 classes that week are skipped.
-    /// Within the last 2 hours nobody is moved in: the place is free for anyone to book.
-    /// </summary>
     private void PromoteWaiting(GymClass c)
     {
         if (c.Cancelled || !WaitingListOpen(c)) return;
@@ -213,7 +200,7 @@ public class MockGymService : IGymService
             var w = c.Waiting[i];
             if (ClassesUsed(w.MemberId, week) >= Rules.WeeklyLimit)
             {
-                i++; // skipped, stays on the list
+                i++;
                 continue;
             }
             c.Waiting.RemoveAt(i);
@@ -224,8 +211,6 @@ public class MockGymService : IGymService
         }
     }
 
-    // ---------------------------------------------------------------- notifications
-
     public List<AppNotification> GetNotifications(int memberId) =>
         _notes.Where(n => n.MemberId == memberId).OrderByDescending(n => n.Time).ToList();
 
@@ -235,8 +220,6 @@ public class MockGymService : IGymService
     {
         foreach (var n in _notes.Where(n => n.MemberId == memberId)) n.Read = true;
     }
-
-    // ---------------------------------------------------------------- workout plans
 
     public string? AddRequest(PlanRequest r, List<AppUser> trainers)
     {
@@ -251,7 +234,6 @@ public class MockGymService : IGymService
         var active = trainers.Where(t => t.Active).ToList();
         if (active.Count == 0) return "No trainer is available right now.";
 
-        // Fewest unfinished requests first; on a tie, the trainer who got a request longest ago.
         var chosen = active
             .OrderBy(t => _requests.Count(x => x.TrainerId == t.Id && x.Status == "New"))
             .ThenBy(t => _requests.Where(x => x.TrainerId == t.Id).Select(x => x.Received)
@@ -287,7 +269,6 @@ public class MockGymService : IGymService
 
     public WorkoutPlan? GetPlan(int id) => _plans.FirstOrDefault(p => p.Id == id);
 
-    // The old plan stays visible until a new one is finished: the newest finished plan is the current one.
     public WorkoutPlan? GetPlanForMember(int memberId) =>
         _plans.Where(p => p.MemberId == memberId).OrderByDescending(p => p.Updated).FirstOrDefault();
 
@@ -295,12 +276,12 @@ public class MockGymService : IGymService
     {
         var copy = p.Clone();
         copy.Updated = DateTime.Now;
-        copy.Status = "Ready"; // there are no drafts
+        copy.Status = "Ready";
 
         if (copy.Id == 0)
         {
             copy.Id = _nextPlan++;
-            p.Id = copy.Id; // let the caller know the new id
+            p.Id = copy.Id;
             _plans.Add(copy);
             Notify(copy.MemberId, "Your workout plan is ready",
                 $"{copy.TrainerName} has finished your plan {copy.Title}.", "/my-plan");
@@ -314,8 +295,6 @@ public class MockGymService : IGymService
         }
     }
 
-    // ---------------------------------------------------------------- statistics (sample data)
-
     public List<ClassStat> GetStats() => new()
     {
         new("Yoga", 180, 153, 88, 34),
@@ -323,8 +302,6 @@ public class MockGymService : IGymService
         new("Stretching", 65, 52, 62, 46),
         new("Pilates", 35, 28, 58, 41),
     };
-
-    // ---------------------------------------------------------------- helpers
 
     private void Notify(int memberId, string title, string text, string? link) =>
         _notes.Add(new AppNotification
@@ -368,7 +345,6 @@ public class MockGymService : IGymService
         for (var i = 0; i < names.Length; i++)
             _types.Add(new ClassType { Id = _nextType++, Name = names[i], Description = descs[i], Active = i != 4 });
 
-        // day, hour, minute, minutes long, type id, trainer id, capacity
         var pattern = new (int Day, int H, int M, int Len, int Type, int TrainerId, int Cap)[]
         {
             (0, 17, 0, 60, 1, 21, 15), (0, 18, 30, 60, 2, 20, 14), (1, 17, 0, 45, 3, 22, 12), (2, 18, 0, 60, 2, 20, 14),
@@ -392,10 +368,9 @@ public class MockGymService : IGymService
             }
         }
 
-        // Demo scenarios in NEXT week (Lars Hansen, id 1, is the demo member).
         var week = _classes.Skip(8).Take(8).ToList();
-        Fill(week[0], 12); AddBooking(week[0], 1, "Lars Hansen");                   // Lars has booked Yoga
-        Fill(week[1], 14);                                                            // full, waiting list of 3
+        Fill(week[0], 12); AddBooking(week[0], 1, "Lars Hansen");
+        Fill(week[1], 14);
         week[1].Waiting.AddRange(new[]
         {
             new Booking { MemberId = 11, MemberName = "Jonas Berg" },
@@ -405,17 +380,15 @@ public class MockGymService : IGymService
         Fill(week[2], 6);
         Fill(week[3], 10);
         Fill(week[4], 6);
-        Fill(week[5], 12);                                                            // full, Lars is no. 2 on the list
+        Fill(week[5], 12);
         week[5].Waiting.Add(new Booking { MemberId = 8, MemberName = "Ida Poulsen" });
         week[5].Waiting.Add(new Booking { MemberId = 1, MemberName = "Lars Hansen" });
         Fill(week[6], 8);
         week[7].Cancelled = true;
 
-        // Other weeks: some bookings so the lists do not look empty.
         foreach (var c in _classes.Where(k => !week.Contains(k)))
             Fill(c, (c.Id * 3) % Math.Max(1, c.Capacity - 3));
 
-        // A class that starts in about 10 minutes, so check-in (opens 15 minutes before) can be tried right away.
         var soon = DateTime.Now.AddMinutes(10);
         var soonClass = new GymClass
         {
@@ -426,7 +399,6 @@ public class MockGymService : IGymService
         AddBooking(soonClass, 1, "Lars Hansen");
         _classes.Add(soonClass);
 
-        // Notifications for Lars
         _notes.Add(new AppNotification { Id = _nextNote++, MemberId = 1, Title = "Your workout plan is ready",
             Text = "Mikkel Holm has finished your plan Strength basics.", Time = DateTime.Now.AddHours(-20), Link = "/my-plan" });
         _notes.Add(new AppNotification { Id = _nextNote++, MemberId = 1, Title = "Booking confirmed: Yoga",
@@ -435,7 +407,6 @@ public class MockGymService : IGymService
         _notes.Add(new AppNotification { Id = _nextNote++, MemberId = 1, Title = "Class cancelled: Stretching",
             Text = "Stretching on Sun 6 Dec at 11:00 has been cancelled.", Time = DateTime.Now.AddDays(-3), Read = true });
 
-        // Workout plans and requests
         _plans.Add(new WorkoutPlan
         {
             Id = _nextPlan++, MemberId = 1, MemberName = "Lars Hansen", TrainerId = 20, TrainerName = "Mikkel Holm",

@@ -13,7 +13,6 @@ public static class Rules
     public const int MaxCapacity = 15;
     public const int PlanCooldownDays = 28;
 
-    /// <summary>Check-in is open from 15 minutes before the class starts until it ends.</summary>
     public static bool CanCheckIn(GymClass c)
     {
         var now = DateTime.Now;
@@ -90,7 +89,7 @@ public class PlanRequest
     public DateTime Received { get; set; } = DateTime.Now;
     public int TrainerId { get; set; }
     public string TrainerName { get; set; } = "";
-    public string Status { get; set; } = "New"; // New, Plan ready
+    public string Status { get; set; } = "New";
 }
 
 public class Exercise
@@ -113,7 +112,7 @@ public class WorkoutPlan
     public string TrainerName { get; set; } = "";
     public string Title { get; set; } = "";
     public string Goal { get; set; } = "";
-    public string Status { get; set; } = "Ready"; // plans have no drafts: a saved plan is always ready
+    public string Status { get; set; } = "Ready";
     public DateTime Updated { get; set; } = DateTime.Now;
     public string Notes { get; set; } = "";
     public List<Exercise> Exercises { get; set; } = new();

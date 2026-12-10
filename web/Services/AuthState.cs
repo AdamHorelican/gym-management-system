@@ -1,12 +1,18 @@
+using System.Net.Http.Json;
 using GymWeb.Models;
 
 namespace GymWeb.Services;
 
-/// <summary>Who is logged in (per browser tab / circuit). Login is a placeholder until the gateway has auth.</summary>
-public class AuthState(IUserService users)
+// one per browser tab (Blazor Server circuit); the token stays on the server and never reaches the browser
+public class AuthState(IHttpClientFactory httpFactory)
 {
     public AppUser? User { get; private set; }
-    public bool IsLoggedIn => User != null;
+    public string? Token { get; private set; }
+    public DateTimeOffset? ExpiresAt { get; private set; }
+
+    public bool IsLoggedIn => User != null && Token != null && ExpiresAt > DateTimeOffset.UtcNow;
+
+    public event Action? Changed;
 
     public string Home => User?.Role switch
     {
@@ -17,14 +23,48 @@ public class AuthState(IUserService users)
 
     public async Task<string?> LoginAsync(string email, string password)
     {
-        var all = await users.GetUsersAsync();
-        var u = all.FirstOrDefault(x => x.Email.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (u == null || string.IsNullOrEmpty(password)) return "Wrong email or password.";
-        if (!u.Active) return "This account is deactivated.";
-        User = u;
-        return null;
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            return "Enter your email and password.";
+        }
+        try
+        {
+            var http = httpFactory.CreateClient("gateway");
+            var response = await http.PostAsJsonAsync("/api/v1/auth/login", new { email = email.Trim(), password });
+            if (!response.IsSuccessStatusCode)
+            {
+                return await GatewayClient.ReadMessageAsync(response);
+            }
+            var login = await response.Content.ReadFromJsonAsync<LoginResponse>();
+            if (login == null)
+            {
+                return "Something went wrong. Please try again.";
+            }
+            Token = login.Token;
+            ExpiresAt = login.ExpiresAt;
+            User = new AppUser
+            {
+                Id = login.UserId,
+                FirstName = login.Name,
+                Role = Enum.TryParse<Role>(login.Role, true, out var role) ? role : Role.Member,
+                Active = true
+            };
+            Changed?.Invoke();
+            return null;
+        }
+        catch (HttpRequestException)
+        {
+            return "The system is not available right now. Please try again later.";
+        }
     }
 
     public void Refresh(AppUser u) => User = u;
-    public void Logout() => User = null;
+
+    public void Logout()
+    {
+        User = null;
+        Token = null;
+        ExpiresAt = null;
+        Changed?.Invoke();
+    }
 }
