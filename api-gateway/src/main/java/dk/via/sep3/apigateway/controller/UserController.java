@@ -1,10 +1,11 @@
 package dk.via.sep3.apigateway.controller;
 
 import dk.via.sep3.apigateway.dto.UserDTO;
+import dk.via.sep3.apigateway.exception.GrpcErrorMapper;
+import dk.via.sep3.apigateway.security.RequiresRole;
 import dk.via.sep3.apigateway.service.UserService;
 import io.grpc.StatusRuntimeException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -12,8 +13,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 import java.util.List;
 
-@CrossOrigin("*")
 @RestController
+@RequiresRole("ADMIN")
 @RequestMapping("/api/v1/users")
 public class UserController {
   private final UserService userService;
@@ -24,16 +25,16 @@ public class UserController {
   }
 
   @GetMapping("/all")
-  public ResponseEntity<List<UserDTO>> getAllUsers() {
+  public ResponseEntity<?> getAllUsers() {
     try {
       return ResponseEntity.ok(userService.getAllUsers());
-    } catch (StatusRuntimeException e) {          // Booking Service could not be reached
-      return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+    } catch (StatusRuntimeException e) {
+      return GrpcErrorMapper.toResponse(e);
     }
   }
 
   @PostMapping("/")
-  public ResponseEntity<UserDTO> addUser(@RequestBody UserDTO user) {
+  public ResponseEntity<?> addUser(@RequestBody UserDTO user) {
     if (user.name() == null || user.email() == null) {
       return ResponseEntity.badRequest().build();   // 400
     }
@@ -43,7 +44,7 @@ public class UserController {
           .path("{id}").buildAndExpand(created.id()).toUri();
       return ResponseEntity.created(location).body(created);   // 201 + the new user
     } catch (StatusRuntimeException e) {
-      return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();   // 503
+      return GrpcErrorMapper.toResponse(e);
     }
   }
 }
