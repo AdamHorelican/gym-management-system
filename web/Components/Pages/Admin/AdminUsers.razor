@@ -3,25 +3,25 @@
 
 <div class="row between">
     <h1>Members and trainers</h1>
-    <a class="btn btn-dark" href="/admin/users/new?role=@(tab == Role.Trainer ? "trainer" : "member")">+ Create account</a>
+    <a class="btn btn-dark" href="/admin/users/new?role=@(tab == "TRAINER" ? "trainer" : "member")">+ Create account</a>
 </div>
 
 <div class="row between">
     <div class="tabs">
-        <button class="btn @(tab == Role.Member ? "on" : "")" @onclick="() => tab = Role.Member">Members</button>
-        <button class="btn @(tab == Role.Trainer ? "on" : "")" @onclick="() => tab = Role.Trainer">Trainers</button>
+        <button class="btn @(tab == "MEMBER" ? "on" : "")" @onclick="@(() => tab = "MEMBER")">Members</button>
+        <button class="btn @(tab == "TRAINER" ? "on" : "")" @onclick="@(() => tab = "TRAINER")">Trainers</button>
     </div>
     <input style="max-width:260px" placeholder="Search by name or email" @bind="search" @bind:event="oninput" />
 </div>
 
 @if (message != null)
 {
-    <p class="error">@message</p>
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
 }
 
 <table>
     <thead>
-    <tr><th>Name</th><th>Email</th><th>Phone</th>@if (tab == Role.Member) { <th>Ends</th> }<th>Status</th><th>Actions</th></tr>
+    <tr><th>Name</th><th>Email</th><th>Phone</th>@if (tab == "MEMBER") { <th>Ends</th> }<th>Status</th><th>Actions</th></tr>
     </thead>
     <tbody>
     @foreach (var u in Shown())
@@ -30,38 +30,62 @@
             <td>@u.Name</td>
             <td>@u.Email</td>
             <td>@u.Phone</td>
-            @if (tab == Role.Member) { <td>@(u.MembershipEnds?.ToString("d MMM yyyy") ?? "-")</td> }
+            @if (tab == "MEMBER") { <td>@(u.MembershipEnd?.ToString("d MMM yyyy") ?? "-")</td> }
             <td><StatusTag Text="@StatusOf(u)" /></td>
             <td>
                 <a class="btn btn-sm" href="/admin/users/@u.Id/edit">Edit</a>
-                <button class="btn btn-sm" @onclick="() => Toggle(u)">@(u.Active ? "Deactivate" : "Activate")</button>
+                <button class="btn btn-sm" disabled="@busy" @onclick="() => Toggle(u)">@(u.Active ? "Deactivate" : "Activate")</button>
             </td>
         </tr>
     }
     </tbody>
 </table>
+<p class="muted small">Deactivated users can't log in, but their data is kept.</p>
 
 @code {
-    private List<AppUser> users = new();
-    private Role tab = Role.Member;
+    private List<UserDto> users = new();
+    private string tab = "MEMBER";
     private string search = "";
     private string? message;
+    private bool busy;
 
-    protected override async Task OnInitializedAsync() => users = await Users.GetUsersAsync();
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private IEnumerable<AppUser> Shown() =>
+    private async Task LoadAsync()
+    {
+        try
+        {
+            users = await Users.GetUsersAsync();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+    }
+
+    private IEnumerable<UserDto> Shown() =>
         users.Where(u => u.Role == tab
                          && (search == "" || u.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
                                           || u.Email.Contains(search, StringComparison.OrdinalIgnoreCase)));
 
-    private static string StatusOf(AppUser u) =>
+    private static string StatusOf(UserDto u) =>
         !u.Active ? "Inactive"
-        : u.Role == Role.Member && u.MembershipEnds is DateTime e && e < DateTime.Today ? "Ended"
+        : u.Role == "MEMBER" && u.MembershipEnd < DateTime.Today ? "Ended"
         : "Active";
 
-    private async Task Toggle(AppUser u)
+    private async Task Toggle(UserDto u)
     {
-        message = await Users.SetActiveAsync(u.Id, !u.Active);
-        users = await Users.GetUsersAsync();
+        busy = true;
+        try
+        {
+            await Users.SetActiveAsync(u.Id, !u.Active);
+            message = $"{u.Name} is {(u.Active ? "deactivated" : "active again")}.";
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        await LoadAsync();
+        busy = false;
     }
 }

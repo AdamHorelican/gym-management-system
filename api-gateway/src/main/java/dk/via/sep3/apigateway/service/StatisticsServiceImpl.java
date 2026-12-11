@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.ClassTypeStatisticsDTO;
 import dk.via.sep3.apigateway.dto.StatisticsDTO;
 import dk.via.sep3.generated.ClassTypeStatistics;
@@ -25,7 +26,7 @@ public class StatisticsServiceImpl implements StatisticsService {
   @Override
   public StatisticsDTO getStatistics(LocalDate from, LocalDate to) {
     List<ClassTypeStatisticsDTO> classTypes = new ArrayList<>();
-    for (ClassTypeStatistics s : statisticsStub.withDeadlineAfter(5, TimeUnit.SECONDS)
+    for (ClassTypeStatistics s : statisticsStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
         .getStatistics(GetStatisticsRequest.newBuilder().setFromDate(from.toString()).setToDate(to.toString())
             .build())
         .getClassTypesList()) {

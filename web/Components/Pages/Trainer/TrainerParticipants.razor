@@ -1,44 +1,65 @@
 @page "/trainer/classes/{Id:int}/participants"
-@inject IGymService Gym
+@inject IClassService Classes
 
-@{ var c = Gym.GetClass(Id); }
+<p><a href="/trainer/classes">‹ Back to my classes</a></p>
 
-@if (c == null)
+@if (message != null)
 {
-    <p>Class not found. <a href="/trainer/classes">Back to my classes</a></p>
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
 }
-else
+
+@if (c != null && p != null)
 {
-    <p><a href="/trainer/classes">‹ Back to my classes</a></p>
-    <h1>@c.TypeName, @c.Start.ToString("ddd d MMM"), @($"{c.Start:HH:mm}–{c.End:HH:mm}")</h1>
-    <p class="muted">@c.Bookings.Count of @c.Capacity places booked | Checked in @c.Bookings.Count(b => b.CheckedIn) of @c.Bookings.Count</p>
+    <h1>@c.ClassTypeName, @c.Start.ToString("ddd d MMM"), @($"{c.Start:HH:mm}–{c.End:HH:mm}")</h1>
+    <p class="muted">@p.Bookings.Count of @c.Capacity places booked | Checked in @p.Bookings.Count(b => b.CheckedIn) of @p.Bookings.Count</p>
 
     <div class="cols">
         <table>
             <thead><tr><th>Member</th><th>Booked on</th><th>Check-in</th></tr></thead>
             <tbody>
-            @foreach (var b in c.Bookings)
+            @foreach (var b in p.Bookings)
             {
                 <tr>
                     <td>@b.MemberName</td>
-                    <td>@b.BookedOn.ToString("d MMM, HH:mm")</td>
+                    <td>@DateTime.Parse(b.BookedAt).ToString("d MMM, HH:mm")</td>
                     <td><StatusTag Text="@(b.CheckedIn ? "Checked in" : "Not yet")" /></td>
                 </tr>
+            }
+            @if (p.Bookings.Count == 0)
+            {
+                <tr><td colspan="3" class="muted">Nobody has booked this class yet.</td></tr>
             }
             </tbody>
         </table>
         <div class="card">
             <b>Waiting list</b>
-            <div class="muted small">@c.Waiting.Count members</div>
+            <div class="muted small">@p.WaitingList.Count members</div>
             <ol>
-                @foreach (var w in c.Waiting) { <li>@w.MemberName</li> }
+                @foreach (var w in p.WaitingList) { <li>@w.MemberName</li> }
             </ol>
-            <p class="muted small">The first person on the list gets an offer if a place becomes free.</p>
+            <p class="muted small">If a place becomes free more than 2 hours before the class, the first member is moved in automatically.</p>
         </div>
     </div>
-    <p class="muted small">Members check in themselves in the app.</p>
+    <p class="muted small">Members check in themselves in the app, from 15 minutes before the class until it ends.</p>
 }
 
 @code {
     [Parameter] public int Id { get; set; }
+
+    private ClassDto? c;
+    private ParticipantsDto? p;
+    private string? message;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            c = await Classes.GetClassAsync(Id);
+            p = await Classes.GetParticipantsAsync(Id);
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+    }
 }

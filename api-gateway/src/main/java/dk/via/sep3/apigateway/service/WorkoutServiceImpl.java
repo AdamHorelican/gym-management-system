@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.ExerciseDTO;
 import dk.via.sep3.apigateway.dto.MyPlanDTO;
 import dk.via.sep3.apigateway.dto.NewPlanRequestDTO;
@@ -118,7 +119,7 @@ public class WorkoutServiceImpl implements WorkoutService {
   }
 
   private WorkoutServiceGrpc.WorkoutServiceBlockingStub stub() {
-    return workoutStub.withDeadlineAfter(8, TimeUnit.SECONDS);
+    return workoutStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 
   private GetByIdRequest byId(int id, CurrentUser user) {

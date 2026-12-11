@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.BookingDTO;
 import dk.via.sep3.apigateway.dto.WaitingListEntryDTO;
 import dk.via.sep3.generated.Booking;
@@ -67,7 +68,7 @@ public class BookingServiceImpl implements BookingService {
   }
 
   private BookingServiceGrpc.BookingServiceBlockingStub stub() {
-    return bookingStub.withDeadlineAfter(5, TimeUnit.SECONDS);
+    return bookingStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 
   private MemberBookingsRequest member(int memberId) {

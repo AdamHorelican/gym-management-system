@@ -1,28 +1,21 @@
 @page "/classes"
-@inject AuthState Auth
-@inject IGymService Gym
-
-@{
-    var me = Auth.User!;
-    var all = Gym.GetClasses(weekStart, weekStart.AddDays(7))
-                .Where(c => c.Start.Date <= DateTime.Today.AddDays(Rules.BookingDaysAhead)).ToList();
-    var shown = all.Where(c => (typeFilter == 0 || c.TypeId == typeFilter)
-                               && (trainerFilter == "" || c.TrainerName == trainerFilter)).ToList();
-    var left = Rules.WeeklyLimit - Gym.ClassesUsed(me.Id, weekStart);
-}
+@inject IMemberService Members
 
 <div class="row between">
     <h1>Upcoming classes</h1>
-    <div class="card mini">Classes left this week<br /><b>@left of @Rules.WeeklyLimit</b></div>
+    @if (membership != null)
+    {
+        <div class="card mini">Classes left @(weekStart == thisMonday ? "this week" : "that week")<br /><b>@LeftInWeek of @membership.WeeklyLimit</b></div>
+    }
 </div>
 
-@if (left <= 0)
+@if (membership != null && !loading && LeftInWeek <= 0)
 {
     <div class="banner warn">
         <div class="banner-main">
             <BannerIcon />
-            <div><b>You have used both classes this week.</b><br />
-                <span class="muted small">You can book again from Monday @weekStart.AddDays(7).ToString("d MMM").</span></div>
+            <div><b>You have used both classes @(weekStart == thisMonday ? "this week" : "that week").</b><br />
+                <span class="muted small">You can book again from Monday @weekStart.AddDays(7).ToString("d MMM"), or cancel a booking to get a class back.</span></div>
         </div>
     </div>
 }
@@ -37,7 +30,7 @@
         <label>Class type</label>
         <select @bind="typeFilter">
             <option value="0">All types</option>
-            @foreach (var t in Gym.GetClassTypes().Where(x => x.Active))
+            @foreach (var t in types.Where(x => x.Active))
             {
                 <option value="@t.Id">@t.Name</option>
             }
@@ -47,52 +40,100 @@
         <label>Trainer</label>
         <select @bind="trainerFilter">
             <option value="">All trainers</option>
-            @foreach (var name in all.Select(c => c.TrainerName).Distinct())
+            @foreach (var name in classes.Select(c => c.TrainerName).Distinct().Order())
             {
                 <option value="@name">@name</option>
             }
         </select>
     </div>
     <div class="grow"></div>
-    <button class="btn btn-sm" disabled="@(weekStart <= Rules.WeekStart(DateTime.Today))" @onclick="() => Shift(-7)">‹</button>
+    <button class="btn btn-sm" disabled="@(weekStart <= thisMonday)" @onclick="() => Shift(-7)">‹</button>
     <span>@weekStart.ToString("d MMM") – @weekStart.AddDays(6).ToString("d MMM yyyy")</span>
-    <button class="btn btn-sm" disabled="@(weekStart.AddDays(7) > DateTime.Today.AddDays(Rules.BookingDaysAhead))" @onclick="() => Shift(7)">›</button>
+    <button class="btn btn-sm" disabled="@(weekStart.AddDays(7) > lastBookableDay)" @onclick="() => Shift(7)">›</button>
 </div>
 
-<table>
-    <thead><tr><th>Date</th><th>Time</th><th>Class</th><th>Trainer</th><th>Places</th><th>Action</th></tr></thead>
-    <tbody>
-    @foreach (var c in shown)
-    {
-        var st = Gym.StatusFor(me, c);
-        <tr>
-            <td>@c.Start.ToString("ddd d MMM")</td>
-            <td>@($"{c.Start:HH:mm}–{c.End:HH:mm}")</td>
-            <td><a href="/classes/@c.Id">@c.TypeName</a></td>
-            <td>@c.TrainerName</td>
-            <td>@Places(c, st)</td>
-            <td><ClassActions Class="c" OnMessage="Show" /></td>
-        </tr>
-    }
-    @if (shown.Count == 0)
-    {
-        <tr><td colspan="6" class="muted">No classes this week. Classes can be booked up to @Rules.BookingDaysAhead days ahead.</td></tr>
-    }
-    </tbody>
-</table>
+@if (loading)
+{
+    <p class="muted">Loading...</p>
+}
+else
+{
+    var shown = classes.Where(c => (typeFilter == 0 || c.ClassTypeId == typeFilter)
+                                   && (trainerFilter == "" || c.TrainerName == trainerFilter)).ToList();
+    <table>
+        <thead><tr><th>Date</th><th>Time</th><th>Class</th><th>Trainer</th><th>Places</th><th>Action</th></tr></thead>
+        <tbody>
+        @foreach (var c in shown)
+        {
+            <tr>
+                <td>@c.Start.ToString("ddd d MMM")</td>
+                <td>@($"{c.Start:HH:mm}–{c.End:HH:mm}")</td>
+                <td><a href="/classes/@c.Id">@c.ClassTypeName</a></td>
+                <td>@c.TrainerName</td>
+                <td>@(c.Cancelled ? "-" : c.FreePlaces <= 0 ? "Full" : $"{c.FreePlaces} of {c.Capacity} free")</td>
+                <td><ClassActions Class="c" OnMessage="Show" OnChanged="LoadAsync" /></td>
+            </tr>
+        }
+        @if (shown.Count == 0)
+        {
+            <tr><td colspan="6" class="muted">No classes this week. Classes can be booked up to 14 days ahead.</td></tr>
+        }
+        </tbody>
+    </table>
+}
 
 @code {
-    private DateTime weekStart = Rules.WeekStart(DateTime.Today);
+    private readonly DateTime thisMonday = ApiDates.Monday(DateTime.Today);
+    private readonly DateTime lastBookableDay = DateTime.Today.AddDays(13);
+    private DateTime weekStart = ApiDates.Monday(DateTime.Today);
+    private List<ClassDto> classes = new();
+    private List<ClassTypeDto> types = new();
+    private MembershipDto? membership;
+    private bool loading = true;
     private int typeFilter;
     private string trainerFilter = "";
     private string? message;
 
-    private void Shift(int days) { weekStart = weekStart.AddDays(days); message = null; }
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            types = await Members.GetClassTypesAsync();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var last = weekStart.AddDays(6) < lastBookableDay ? weekStart.AddDays(6) : lastBookableDay;
+            classes = await Members.GetClassesAsync(weekStart, last);
+            membership = await Members.GetMembershipAsync();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        loading = false;
+    }
+
+    private async Task Shift(int days)
+    {
+        weekStart = weekStart.AddDays(days);
+        message = null;
+        loading = true;
+        await LoadAsync();
+    }
+
     private void Show(string text) => message = text;
 
-    private static string Places(GymClass c, MemberStatus st) => st switch
-    {
-        MemberStatus.Cancelled => "-",
-        _ => c.Open <= 0 ? "Full" : $"{c.Open} of {c.Capacity} free"
-    };
+    // the gateway counts the current week; for a later week the bookings shown are all there can be
+    private int LeftInWeek => weekStart == thisMonday
+        ? membership!.ClassesLeftThisWeek
+        : Math.Max(0, membership!.WeeklyLimit - classes.Count(c => c.MyStatus == "BOOKED"));
 }
