@@ -5,17 +5,17 @@
     <h1>Upcoming classes</h1>
     @if (membership != null)
     {
-        <div class="card mini">Classes left this week<br /><b>@membership.ClassesLeftThisWeek of @membership.WeeklyLimit</b></div>
+        <div class="card mini">Classes left @(weekStart == thisMonday ? "this week" : "that week")<br /><b>@LeftInWeek of @membership.WeeklyLimit</b></div>
     }
 </div>
 
-@if (membership != null && membership.ClassesLeftThisWeek <= 0 && weekStart == thisMonday)
+@if (membership != null && !loading && LeftInWeek <= 0)
 {
     <div class="banner warn">
         <div class="banner-main">
             <BannerIcon />
-            <div><b>You have used both classes this week.</b><br />
-                <span class="muted small">You can book again from Monday @thisMonday.AddDays(7).ToString("d MMM"), or cancel a booking to get a class back.</span></div>
+            <div><b>You have used both classes @(weekStart == thisMonday ? "this week" : "that week").</b><br />
+                <span class="muted small">You can book again from Monday @weekStart.AddDays(7).ToString("d MMM"), or cancel a booking to get a class back.</span></div>
         </div>
     </div>
 }
@@ -131,4 +131,9 @@ else
     }
 
     private void Show(string text) => message = text;
+
+    // the gateway counts the current week; for a later week the bookings shown are all there can be
+    private int LeftInWeek => weekStart == thisMonday
+        ? membership!.ClassesLeftThisWeek
+        : Math.Max(0, membership!.WeeklyLimit - classes.Count(c => c.MyStatus == "BOOKED"));
 }

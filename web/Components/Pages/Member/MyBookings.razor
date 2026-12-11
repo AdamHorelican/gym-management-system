@@ -40,7 +40,7 @@ else
                     {
                         <button class="btn btn-sm" disabled="@(busy || !canCheckIn)"
                                 title="Check-in opens @CheckInOpensMinutes minutes before the class starts"
-                                @onclick="() => CheckIn(b)">@(canCheckIn ? "Check in" : $"Opens {b.Start.AddMinutes(-CheckInOpensMinutes):HH:mm}")</button>
+                                @onclick="() => CheckIn(b)">@(canCheckIn ? "Check in" : OpensText(b))</button>
                     }
                     @if (b.Start > now)
                     {
@@ -84,6 +84,13 @@ else
 @code {
     // only for showing when the button opens; the Booking Service decides
     private const int CheckInOpensMinutes = 15;
+
+    // the time alone for today, otherwise also the day, so "Opens 17:15" is not read as today
+    private static string OpensText(BookingDto b)
+    {
+        var opens = b.Start.AddMinutes(-CheckInOpensMinutes);
+        return opens.Date == DateTime.Today ? $"Opens {opens:HH:mm}" : $"Opens {opens:ddd HH:mm}";
+    }
 
     private List<BookingDto> bookings = new();
     private List<WaitingEntryDto> waiting = new();

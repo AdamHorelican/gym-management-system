@@ -47,7 +47,7 @@ else
             <p class="muted small">If a place becomes free more than 2 hours before the class, the first person on the list is moved into the class automatically. The waiting list closes at @c.Start.AddHours(-2).ToString("HH:mm").</p>
             @if (membership != null)
             {
-                <p class="muted small">You have @membership.ClassesLeftThisWeek of @membership.WeeklyLimit classes left this week.</p>
+                <p class="muted small">You have @leftInWeek of @membership.WeeklyLimit classes left @(ApiDates.Monday(c.Start) == ApiDates.Monday(DateTime.Today) ? "this week" : "that week").</p>
             }
         </div>
     </div>
@@ -58,6 +58,7 @@ else
 
     private ClassDto? c;
     private MembershipDto? membership;
+    private int leftInWeek;
     private string description = "";
     private bool loading = true;
     private string? message;
@@ -70,6 +71,7 @@ else
         {
             c = await Members.GetClassAsync(Id);
             membership = await Members.GetMembershipAsync();
+            leftInWeek = await LeftInWeekAsync(c, membership);
             var types = await Members.GetClassTypesAsync();
             description = types.FirstOrDefault(t => t.Id == c.ClassTypeId)?.Description ?? "";
         }
@@ -81,4 +83,16 @@ else
     }
 
     private void Show(string text) => message = text;
+
+    // the gateway only counts the current week, so for a later week the member's bookings are counted here
+    private async Task<int> LeftInWeekAsync(ClassDto cls, MembershipDto m)
+    {
+        var monday = ApiDates.Monday(cls.Start);
+        if (monday == ApiDates.Monday(DateTime.Today))
+        {
+            return m.ClassesLeftThisWeek;
+        }
+        var bookings = await Members.GetBookingsAsync();
+        return Math.Max(0, m.WeeklyLimit - bookings.Count(b => ApiDates.Monday(b.Start) == monday));
+    }
 }
