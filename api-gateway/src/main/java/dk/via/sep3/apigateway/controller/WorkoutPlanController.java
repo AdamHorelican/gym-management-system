@@ -10,8 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.created;
-import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.noContent;
 import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.ok;
 
 @RestController

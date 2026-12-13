@@ -1,3 +1,4 @@
+using System.Globalization;
 using Grpc.Core;
 using GymNotification.Service;
 
@@ -42,7 +43,7 @@ public class GrpcNotificationServer : NotificationService.NotificationServiceBas
             Type = notification.Type,
             Title = notification.Title,
             Message = notification.Message,
-            CreatedAt = notification.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss"),
+            CreatedAt = notification.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture),
             Read = notification.IsRead
         };
     }

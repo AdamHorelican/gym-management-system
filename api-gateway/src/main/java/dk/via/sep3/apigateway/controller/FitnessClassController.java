@@ -12,7 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.created;
-import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.noContent;
 import static dk.via.sep3.apigateway.exception.GrpcErrorMapper.ok;
 
 import java.time.LocalDate;
@@ -27,7 +26,7 @@ public class FitnessClassController {
     this.fitnessClassService = fitnessClassService;
   }
 
-  // every logged-in user; without dates: today and the next 13 days (members can book 14 days ahead)
+  // every logged-in user; without dates: today and the next 14 days (members can book 14 days ahead)
   @GetMapping({"", "/"})
   public ResponseEntity<?> getClasses(
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -35,7 +34,7 @@ public class FitnessClassController {
       @RequestParam(required = false) Integer classTypeId, @RequestParam(required = false) Integer trainerId,
       @RequestParam(required = false) String status, HttpServletRequest request) {
     LocalDate start = from != null ? from : LocalDate.now();
-    LocalDate end = to != null ? to : start.plusDays(13);
+    LocalDate end = to != null ? to : start.plusDays(14);
     CurrentUser me = AuthInterceptor.currentUser(request);
     return ok(() -> fitnessClassService.getClasses(start, end, classTypeId, trainerId, status, me));
   }

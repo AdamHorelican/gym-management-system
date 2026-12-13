@@ -209,10 +209,13 @@ public class UserServiceImpl implements UserService {
     return membership;
   }
 
-  // name and email are required, and no other account (than userId) may use the email
+  // name and a valid email are required, and no other account (than userId) may use the email
   private void checkNameAndEmail(String name, String email, Integer userId) {
     if (isBlank(name) || isBlank(email)) {
       throw new InvalidInputException("Name and email are required.");
+    }
+    if (!email.trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+      throw new InvalidInputException("Enter a valid email address.");
     }
     User sameEmail = userRepository.findByEmail(email.trim().toLowerCase());
     if (sameEmail != null && !sameEmail.getUserId().equals(userId)) {

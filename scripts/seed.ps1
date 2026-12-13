@@ -1,5 +1,5 @@
 # Adds demo data through the API gateway: class types, trainers, members, one week of classes
-# (Mon 14 Dec to Sun 20 Dec 2026), bookings, a full class with a waiting list and workout plans.
+# (Monday to Sunday of next week), bookings, a full class with a waiting list and workout plans.
 # All services and the gateway must be running. Running it again skips what already exists.
 # It prints nothing but errors and one line at the end.
 #
@@ -49,6 +49,14 @@ function Login([string]$Email, [string]$Password) {
 
 $admin = Login $AdminEmail $AdminPassword
 
+# the classes are next week (Monday to Sunday), so they are never in the past and members can book them
+$today = (Get-Date).Date
+$daysToMonday = (8 - [int]$today.DayOfWeek) % 7
+if ($daysToMonday -eq 0) { $daysToMonday = 7 }
+$monday = $today.AddDays($daysToMonday)
+function Day([int]$offset) { return $monday.AddDays($offset).ToString("yyyy-MM-dd") }
+function MonthsFromToday([int]$months) { return $today.AddMonths($months).ToString("yyyy-MM-dd") }
+
 # class types
 $typeIds = @{}
 $existingTypes = @(Invoke-Api GET "/class-types/all" $admin)
@@ -66,11 +74,11 @@ $existingUsers = @(Invoke-Api GET "/users/all" $admin)
 $accounts = @(
     @{ role = "TRAINER"; name = "Mikkel Hansen"; email = "mikkel.hansen@example.com"; phone = "20112233" },
     @{ role = "TRAINER"; name = "Sofie Larsen"; email = "sofie.larsen@example.com"; phone = "20445566" },
-    @{ role = "MEMBER"; name = "Anna Jensen"; email = "anna.jensen@example.com"; phone = "30111111"; dateOfBirth = "1998-04-12"; membershipEndDate = "2027-06-30" },
-    @{ role = "MEMBER"; name = "Lucas Nielsen"; email = "lucas.nielsen@example.com"; phone = "30222222"; dateOfBirth = "2001-09-03"; membershipEndDate = "2027-03-31" },
-    @{ role = "MEMBER"; name = "Emma Pedersen"; email = "emma.pedersen@example.com"; phone = "30333333"; dateOfBirth = "1995-01-25"; membershipEndDate = "2027-01-31" },
-    @{ role = "MEMBER"; name = "Oliver Andersen"; email = "oliver.andersen@example.com"; phone = "30444444"; dateOfBirth = "2003-11-17"; membershipEndDate = "2027-02-28" },
-    @{ role = "MEMBER"; name = "Ida Christensen"; email = "ida.christensen@example.com"; phone = "30555555"; dateOfBirth = "1989-07-08"; membershipEndDate = "2026-12-31" }
+    @{ role = "MEMBER"; name = "Anna Jensen"; email = "anna.jensen@example.com"; phone = "30111111"; dateOfBirth = "1998-04-12"; membershipEndDate = (MonthsFromToday 6) },
+    @{ role = "MEMBER"; name = "Lucas Nielsen"; email = "lucas.nielsen@example.com"; phone = "30222222"; dateOfBirth = "2001-09-03"; membershipEndDate = (MonthsFromToday 3) },
+    @{ role = "MEMBER"; name = "Emma Pedersen"; email = "emma.pedersen@example.com"; phone = "30333333"; dateOfBirth = "1995-01-25"; membershipEndDate = (MonthsFromToday 2) },
+    @{ role = "MEMBER"; name = "Oliver Andersen"; email = "oliver.andersen@example.com"; phone = "30444444"; dateOfBirth = "2003-11-17"; membershipEndDate = (MonthsFromToday 4) },
+    @{ role = "MEMBER"; name = "Ida Christensen"; email = "ida.christensen@example.com"; phone = "30555555"; dateOfBirth = "1989-07-08"; membershipEndDate = (MonthsFromToday 1) }
 )
 foreach ($a in $accounts) {
     $found = $existingUsers | Where-Object { $_.email -eq $a.email } | Select-Object -First 1
@@ -87,20 +95,20 @@ foreach ($a in $accounts) {
 $mikkel = $userIds["mikkel.hansen@example.com"]
 $sofie = $userIds["sofie.larsen@example.com"]
 $schedule = @(
-    @{ key = "MonSpin"; type = "Spinning"; trainer = $mikkel; date = "2026-12-14"; start = "07:00"; end = "08:00"; capacity = 12 },
-    @{ key = "MonYoga"; type = "Yoga"; trainer = $sofie; date = "2026-12-14"; start = "17:30"; end = "18:30"; capacity = 3 },
-    @{ key = "TueStrength"; type = "Strength"; trainer = $mikkel; date = "2026-12-15"; start = "07:00"; end = "08:00"; capacity = 10 },
-    @{ key = "TueSpin"; type = "Spinning"; trainer = $sofie; date = "2026-12-15"; start = "18:00"; end = "19:00"; capacity = 12 },
-    @{ key = "WedYoga"; type = "Yoga"; trainer = $sofie; date = "2026-12-16"; start = "07:00"; end = "08:00"; capacity = 12 },
-    @{ key = "WedStrength"; type = "Strength"; trainer = $mikkel; date = "2026-12-16"; start = "17:30"; end = "18:30"; capacity = 10 },
-    @{ key = "ThuSpin"; type = "Spinning"; trainer = $mikkel; date = "2026-12-17"; start = "18:00"; end = "19:00"; capacity = 12 },
-    @{ key = "FriYoga"; type = "Yoga"; trainer = $sofie; date = "2026-12-18"; start = "07:00"; end = "08:00"; capacity = 12 },
-    @{ key = "FriStrength"; type = "Strength"; trainer = $mikkel; date = "2026-12-18"; start = "17:00"; end = "18:00"; capacity = 8 },
-    @{ key = "SatYoga"; type = "Yoga"; trainer = $sofie; date = "2026-12-19"; start = "10:00"; end = "11:00"; capacity = 15 },
-    @{ key = "SunSpin"; type = "Spinning"; trainer = $mikkel; date = "2026-12-20"; start = "10:00"; end = "11:00"; capacity = 12 }
+    @{ key = "MonSpin"; type = "Spinning"; trainer = $mikkel; date = (Day 0); start = "07:00"; end = "08:00"; capacity = 12 },
+    @{ key = "MonYoga"; type = "Yoga"; trainer = $sofie; date = (Day 0); start = "17:30"; end = "18:30"; capacity = 3 },
+    @{ key = "TueStrength"; type = "Strength"; trainer = $mikkel; date = (Day 1); start = "07:00"; end = "08:00"; capacity = 10 },
+    @{ key = "TueSpin"; type = "Spinning"; trainer = $sofie; date = (Day 1); start = "18:00"; end = "19:00"; capacity = 12 },
+    @{ key = "WedYoga"; type = "Yoga"; trainer = $sofie; date = (Day 2); start = "07:00"; end = "08:00"; capacity = 12 },
+    @{ key = "WedStrength"; type = "Strength"; trainer = $mikkel; date = (Day 2); start = "17:30"; end = "18:30"; capacity = 10 },
+    @{ key = "ThuSpin"; type = "Spinning"; trainer = $mikkel; date = (Day 3); start = "18:00"; end = "19:00"; capacity = 12 },
+    @{ key = "FriYoga"; type = "Yoga"; trainer = $sofie; date = (Day 4); start = "07:00"; end = "08:00"; capacity = 12 },
+    @{ key = "FriStrength"; type = "Strength"; trainer = $mikkel; date = (Day 4); start = "17:00"; end = "18:00"; capacity = 8 },
+    @{ key = "SatYoga"; type = "Yoga"; trainer = $sofie; date = (Day 5); start = "10:00"; end = "11:00"; capacity = 15 },
+    @{ key = "SunSpin"; type = "Spinning"; trainer = $mikkel; date = (Day 6); start = "10:00"; end = "11:00"; capacity = 12 }
 )
 $classIds = @{}
-$existingClasses = @(Invoke-Api GET "/classes?from=2026-12-14&to=2026-12-20" $admin)
+$existingClasses = @(Invoke-Api GET "/classes?from=$(Day 0)&to=$(Day 6)" $admin)
 foreach ($c in $schedule) {
     $found = $existingClasses | Where-Object {
         $_.date -eq $c.date -and $_.startTime.Substring(0, 5) -eq $c.start -and $_.status -ne "CANCELLED" } |
