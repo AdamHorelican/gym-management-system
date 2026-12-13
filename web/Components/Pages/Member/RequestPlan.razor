@@ -1,7 +1,5 @@
 @page "/plan-request"
-@inject AuthState Auth
-@inject IGymService Gym
-@inject IUserService Users
+@inject IWorkoutService Workout
 
 <h1>Request a workout plan</h1>
 
@@ -10,7 +8,14 @@
     {
         <div class="card">
             <h2>Request sent</h2>
-            <p>Your request went to @trainerName. You get a notification when your plan is ready.</p>
+            <p>Your request went to a trainer. You get a notification when your plan is ready.</p>
+            <a class="btn" href="/my-plan">Go to My workout plan</a>
+        </div>
+    }
+    else if (blocked != null)
+    {
+        <div class="card">
+            <p>@blocked</p>
             <a class="btn" href="/my-plan">Go to My workout plan</a>
         </div>
     }
@@ -36,7 +41,7 @@
             <label>Anything else your trainer should know (optional)</label>
             <textarea @bind="notes"></textarea>
             @if (error != null) { <p class="error">@error</p> }
-            <p><button class="btn btn-dark" @onclick="Send">Send request</button></p>
+            <p><button class="btn btn-dark" disabled="@busy" @onclick="Send">Send request</button></p>
             <p class="muted small">You can have one request waiting at a time, and request a new plan once every 4 weeks.</p>
         </div>
     }
@@ -58,23 +63,43 @@
     private string limitations = "";
     private string notes = "";
     private string? error;
-    private string trainerName = "your trainer";
+    private string? blocked;
     private bool sent;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var my = await Workout.GetMyPlanAsync();
+            if (my.HasWaitingRequest)
+            {
+                blocked = "You already have a request waiting. You get a notification when your plan is ready.";
+            }
+            else if (my.CanRequestFrom != null)
+            {
+                blocked = $"You can request a new plan from {ApiDates.ParseDate(my.CanRequestFrom):d MMM yyyy}.";
+            }
+        }
+        catch (GatewayException e)
+        {
+            error = e.Message;
+        }
+    }
 
     private async Task Send()
     {
-        var me = Auth.User!;
-        var trainers = (await Users.GetUsersAsync()).Where(u => u.Role == Role.Trainer && u.Active).ToList();
-        var request = new PlanRequest
+        busy = true;
+        error = null;
+        try
         {
-            MemberId = me.Id, MemberName = me.Name, Goal = goal, Level = level,
-            DaysPerWeek = days, Limitations = limitations, Notes = notes
-        };
-        error = Gym.AddRequest(request, trainers);
-        if (error == null)
-        {
-            trainerName = request.TrainerName;
+            await Workout.SendRequestAsync(new NewPlanRequest(goal, level, days, limitations, notes));
             sent = true;
         }
+        catch (GatewayException e)
+        {
+            error = e.Message;
+        }
+        busy = false;
     }
 }

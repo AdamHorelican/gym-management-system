@@ -9,21 +9,22 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
-// Everything the gateway does not support yet is served by the in-memory mock.
-builder.Services.AddSingleton<IGymService, MockGymService>();
-
-// Users: real gateway calls when Gateway:UseMockData is false, otherwise mock data.
-if (builder.Configuration.GetValue<bool>("Gateway:UseMockData"))
-{
-    builder.Services.AddSingleton<IUserService, MockUserService>();
-}
-else
-{
-    var baseUrl = builder.Configuration["Gateway:BaseUrl"] ?? "http://localhost:8080";
-    builder.Services.AddHttpClient<IUserService, GatewayUserService>(c => c.BaseAddress = new Uri(baseUrl));
-}
-
+// the API gateway; Blazor Server calls it from the server, so CORS does not matter
+var gatewayUrl = new Uri(builder.Configuration["Gateway:BaseUrl"] ?? "http://localhost:8080");
+// the gateway (Tomcat) closes idle connections after 60 s; dropping ours sooner stops .NET from reusing a closed one
+static HttpMessageHandler GatewayHandler() =>
+    new SocketsHttpHandler { PooledConnectionIdleTimeout = TimeSpan.FromSeconds(20) };
+builder.Services.AddHttpClient("gateway", c => c.BaseAddress = gatewayUrl)
+    .ConfigurePrimaryHttpMessageHandler(GatewayHandler);
+builder.Services.AddHttpClient<GatewayClient>(c => c.BaseAddress = gatewayUrl)
+    .ConfigurePrimaryHttpMessageHandler(GatewayHandler);
 builder.Services.AddScoped<AuthState>();
+builder.Services.AddScoped<IMemberService, GatewayMemberService>();
+builder.Services.AddScoped<IClassService, GatewayClassService>();
+builder.Services.AddScoped<IUserService, GatewayUserService>();
+builder.Services.AddScoped<IWorkoutService, GatewayWorkoutService>();
+builder.Services.AddScoped<INotificationService, GatewayNotificationService>();
+builder.Services.AddScoped<IStatisticsService, GatewayStatisticsService>();
 
 var app = builder.Build();
 

@@ -1,39 +1,86 @@
 @page "/trainer/classes"
-@inject AuthState Auth
-@inject IGymService Gym
-
-@{ var list = Gym.GetClassesByTrainer(Auth.User!.Id).Where(c => c.Start >= DateTime.Today).ToList(); }
+@inject IClassService Classes
 
 <div class="row between">
     <h1>My classes</h1>
     <a class="btn btn-dark" href="/trainer/classes/new">+ Schedule class</a>
 </div>
 
-<table>
-    <thead><tr><th>Date</th><th>Time</th><th>Class</th><th>Booked</th><th>Waiting</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>
-    @foreach (var c in list)
+@if (message != null)
+{
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
+}
+
+@if (loading)
+{
+    <p class="muted">Loading...</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Date</th><th>Time</th><th>Class</th><th>Booked</th><th>Waiting</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+        @foreach (var c in list)
+        {
+            <tr>
+                <td>@c.Start.ToString("ddd d MMM")</td>
+                <td>@($"{c.Start:HH:mm}–{c.End:HH:mm}")</td>
+                <td>@c.ClassTypeName</td>
+                <td>@($"{c.Booked}/{c.Capacity}")</td>
+                <td>@c.Waiting</td>
+                <td><StatusTag Text="@c.StatusText" /></td>
+                <td>
+                    <a class="btn btn-sm" href="/trainer/classes/@c.Id/participants">Participants</a>
+                    @if (!c.Cancelled && c.Start > DateTime.Now)
+                    {
+                        <a class="btn btn-sm" href="/trainer/classes/@c.Id/edit">Edit</a>
+                        <button class="btn btn-sm" disabled="@busy" @onclick="() => Cancel(c)">Cancel</button>
+                    }
+                </td>
+            </tr>
+        }
+        @if (list.Count == 0)
+        {
+            <tr><td colspan="7" class="muted">You have no upcoming classes.</td></tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ClassDto> list = new();
+    private bool loading = true;
+    private bool busy;
+    private string? message;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
     {
-        <tr>
-            <td>@c.Start.ToString("ddd d MMM")</td>
-            <td>@($"{c.Start:HH:mm}–{c.End:HH:mm}")</td>
-            <td>@c.TypeName</td>
-            <td>@($"{c.Bookings.Count}/{c.Capacity}")</td>
-            <td>@c.Waiting.Count</td>
-            <td><StatusTag Text="@(c.Cancelled ? "Cancelled" : c.Open <= 0 ? "Full" : "Open")" /></td>
-            <td>
-                <a class="btn btn-sm" href="/trainer/classes/@c.Id/participants">Participants</a>
-                @if (!c.Cancelled)
-                {
-                    <a class="btn btn-sm" href="/trainer/classes/@c.Id/edit">Edit</a>
-                    <button class="btn btn-sm" @onclick="() => Gym.CancelClass(c.Id)">Cancel</button>
-                }
-            </td>
-        </tr>
+        try
+        {
+            list = (await Classes.GetMyClassesAsync()).Where(c => c.End >= DateTime.Today).ToList();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        loading = false;
     }
-    @if (list.Count == 0)
+
+    private async Task Cancel(ClassDto c)
     {
-        <tr><td colspan="7" class="muted">You have no upcoming classes.</td></tr>
+        busy = true;
+        try
+        {
+            await Classes.CancelClassAsync(c.Id);
+            message = $"{c.ClassTypeName} on {c.Start:ddd d MMM} is cancelled. All booked members are notified.";
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        await LoadAsync();
+        busy = false;
     }
-    </tbody>
-</table>
+}

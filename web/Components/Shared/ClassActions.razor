@@ -1,58 +1,67 @@
-@inject AuthState Auth
-@inject IGymService Gym
+@inject IMemberService Members
 
-@{
-    var me = Auth.User!;
-    var st = Gym.StatusFor(me, Class);
-}
-@switch (st)
+@switch (Class.MyStatus)
 {
-    case MemberStatus.Booked:
-    case MemberStatus.Attended:
+    case "CAN_BOOK":
+        <button class="btn btn-dark btn-sm" disabled="@busy" @onclick="Book">Book</button>
+        break;
+    case "FULL":
+        <button class="btn btn-dark btn-sm" disabled="@busy" @onclick="Join">Join waiting list</button>
+        break;
+    case "BOOKED":
         <StatusTag Text="Booked" />
         break;
-    case MemberStatus.None:
-        <button class="btn btn-dark btn-sm" @onclick="Book">Book</button>
+    case "WAITING":
+        <StatusTag Text="@($"Waiting: no. {Class.MyPosition}")" />
         break;
-    case MemberStatus.Full:
-        <button class="btn btn-dark btn-sm" @onclick="Join">Join waiting list</button>
+    case "LIMIT_REACHED":
+        <StatusTag Text="Weekly limit reached" />
         break;
-    case MemberStatus.FullClosed:
-        <StatusTag Text="Full" />
-        break;
-    case MemberStatus.Waiting:
-        <StatusTag Text="@("Waiting #" + Gym.WaitingPosition(me.Id, Class) + " of " + Class.Waiting.Count)" />
-        break;
-    case MemberStatus.Cancelled:
-        <StatusTag Text="Cancelled" />
-        break;
-    case MemberStatus.Past:
-        <StatusTag Text="Closed" />
-        break;
-    case MemberStatus.TooFar:
-        <StatusTag Text="Not open yet" />
-        break;
-    case MemberStatus.MembershipEnded:
+    case "MEMBERSHIP_ENDED":
         <StatusTag Text="Membership ended" />
         break;
-    case MemberStatus.LimitReached:
-        <StatusTag Text="Weekly limit reached" />
+    case "CANCELLED":
+        <StatusTag Text="Cancelled" />
+        break;
+    default:
+        <StatusTag Text="Closed" />
         break;
 }
 
 @code {
-    [Parameter, EditorRequired] public GymClass Class { get; set; } = null!;
+    [Parameter, EditorRequired] public ClassDto Class { get; set; } = null!;
     [Parameter] public EventCallback<string> OnMessage { get; set; }
+    // the page reloads its classes, so every button shows the new status
+    [Parameter] public EventCallback OnChanged { get; set; }
 
-    private async Task Book()
-    {
-        var err = Gym.Book(Auth.User!, Class.Id);
-        await OnMessage.InvokeAsync(err ?? $"Booked {Class.TypeName} on {Class.Start:ddd d MMM}.");
-    }
+    private bool busy;
 
-    private async Task Join()
+    private Task Book() => Run(async () =>
     {
-        var err = Gym.JoinWaiting(Auth.User!, Class.Id);
-        await OnMessage.InvokeAsync(err ?? $"You are on the waiting list for {Class.TypeName}.");
+        await Members.BookAsync(Class.Id);
+        return $"Booked {Class.ClassTypeName} on {Class.Start:ddd d MMM} at {Class.Start:HH:mm}.";
+    });
+
+    private Task Join() => Run(async () =>
+    {
+        var entry = await Members.JoinWaitingListAsync(Class.Id);
+        return $"You are no. {entry.Position} on the waiting list for {Class.ClassTypeName}.";
+    });
+
+    private async Task Run(Func<Task<string>> action)
+    {
+        busy = true;
+        string text;
+        try
+        {
+            text = await action();
+        }
+        catch (GatewayException e)
+        {
+            text = e.Message;
+        }
+        busy = false;
+        await OnMessage.InvokeAsync(text);
+        await OnChanged.InvokeAsync();
     }
 }

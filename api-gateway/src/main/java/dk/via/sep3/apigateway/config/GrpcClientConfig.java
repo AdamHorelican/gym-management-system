@@ -15,6 +15,9 @@ import org.springframework.grpc.client.GrpcChannelFactory;
 
 @Configuration
 public class GrpcClientConfig {
+  // how long the gateway waits for a service; writes go to the database on the Pi and can take a few seconds
+  public static final int DEADLINE_SECONDS = 10;
+
   @Value("${booking.service.grpc.address}")
   private String bookingServiceAddress;
   @Value("${workout.service.grpc.address}")

@@ -33,9 +33,8 @@
             {
                 <p class="error">@error</p>
             }
-            <button class="btn btn-dark wide" @onclick="Submit">Log in</button>
+            <button class="btn btn-dark wide" disabled="@busy" @onclick="Submit">@(busy ? "Logging in..." : "Log in")</button>
             <p class="muted small center">No account yet? Accounts are created by an admin after payment at the gym.</p>
-            <p class="muted small center demo">Demo (any password): lars.hansen@example.com (member), mikkel.holm@example.com (trainer), admin@example.com (admin)</p>
         </div>
     </div>
 </div>
@@ -50,9 +49,14 @@
         if (e.Key == "Enter") await Submit();
     }
 
+    private bool busy;
+
     private async Task Submit()
     {
+        if (busy) return;
+        busy = true;
         error = await Auth.LoginAsync(email, password);
+        busy = false;
         if (error == null) Nav.NavigateTo(Auth.Home);
     }
 }

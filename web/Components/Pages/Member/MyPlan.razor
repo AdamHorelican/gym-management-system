@@ -1,20 +1,34 @@
 @page "/my-plan"
-@inject AuthState Auth
-@inject IGymService Gym
+@inject IWorkoutService Workout
 @inject IJSRuntime JS
 
-@{ var plan = Gym.GetPlanForMember(Auth.User!.Id); }
+@if (message != null)
+{
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
+}
 
-@if (plan == null)
+@if (my == null)
+{
+    <p class="muted">Loading...</p>
+}
+else if (my.Plan == null)
 {
     <h1>My workout plan</h1>
     <div class="card">
-        <p>You have no workout plan yet.</p>
-        <a class="btn btn-dark" href="/plan-request">Request a plan</a>
+        @if (my.HasWaitingRequest)
+        {
+            <p>Your request is sent. You get a notification when your plan is ready.</p>
+        }
+        else
+        {
+            <p>You have no workout plan yet.</p>
+            <a class="btn btn-dark" href="/plan-request">Request a plan</a>
+        }
     </div>
 }
 else
 {
+    var plan = my.Plan;
     <div class="card">
         <div class="row between">
             <div>
@@ -22,7 +36,18 @@ else
                 <div class="muted">Goal: @plan.Goal<br />Trainer: @plan.TrainerName | Updated @plan.Updated.ToString("d MMM yyyy")</div>
             </div>
             <div class="no-print">
-                <a class="btn" href="/plan-request">Request new plan</a>
+                @if (my.HasWaitingRequest)
+                {
+                    <span class="muted small">New plan requested</span>
+                }
+                else if (my.CanRequestFrom == null)
+                {
+                    <a class="btn" href="/plan-request">Request new plan</a>
+                }
+                else
+                {
+                    <span class="muted small">New plan possible from @ApiDates.ParseDate(my.CanRequestFrom)?.ToString("d MMM")</span>
+                }
                 <button class="btn btn-dark" @onclick="Print">Download PDF</button>
             </div>
         </div>
@@ -31,7 +56,14 @@ else
             <tbody>
             @foreach (var ex in plan.Exercises)
             {
-                <tr><td>@ex.Name</td><td>@ex.Sets</td><td>@ex.Reps</td><td>@ex.Weight</td><td>@ex.Rest</td><td>@ex.Notes</td></tr>
+                <tr>
+                    <td>@ex.Name</td>
+                    <td>@ex.Sets</td>
+                    <td>@ex.Repetitions</td>
+                    <td>@(ex.Weight is double w ? $"{w:0.#} kg" : "-")</td>
+                    <td>@(ex.RestPeriod is int r ? $"{r} s" : "-")</td>
+                    <td>@ex.Notes</td>
+                </tr>
             }
             </tbody>
         </table>
@@ -41,6 +73,21 @@ else
 }
 
 @code {
+    private MyPlanDto? my;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            my = await Workout.GetMyPlanAsync();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+    }
+
     // "Download PDF" opens the browser print dialog; choose "Save as PDF" there.
     private async Task Print() => await JS.InvokeVoidAsync("window.print");
 }

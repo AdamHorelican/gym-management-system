@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.CreateUserDTO;
 import dk.via.sep3.apigateway.dto.MembershipDTO;
 import dk.via.sep3.apigateway.dto.UpdateUserDTO;
@@ -91,7 +92,7 @@ public class UserServiceImpl implements UserService {
   }
 
   private UserServiceGrpc.UserServiceBlockingStub stub() {
-    return userStub.withDeadlineAfter(5, TimeUnit.SECONDS);
+    return userStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 
   // protobuf does not accept null

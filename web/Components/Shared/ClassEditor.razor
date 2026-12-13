@@ -1,4 +1,4 @@
-@inject IGymService Gym
+@inject IClassService Classes
 @inject IUserService Users
 @inject AuthState Auth
 @inject NavigationManager Nav
@@ -11,7 +11,7 @@
                 @foreach (var t in types) { <option value="@t.Id">@t.Name</option> }
             </select>
         </div>
-        <div><label>Capacity</label><input type="number" min="1" max="@Rules.MaxCapacity" @bind="capacity" /></div>
+        <div><label>Capacity (1-15)</label><input type="number" min="1" max="15" @bind="capacity" /></div>
         <div><label>Date</label><input type="date" @bind="date" /></div>
         <div>
             <label>Trainer</label>
@@ -23,19 +23,20 @@
             }
             else
             {
-                <input value="@(Auth.User!.Name)" disabled />
+                <input value="@(trainerName ?? Auth.User!.Name)" disabled />
             }
         </div>
         <div><label>Start time</label><input type="time" @bind="startTime" /></div>
         <div><label>End time</label><input type="time" @bind="endTime" /></div>
     </div>
-    <p class="muted small">If you cancel, all booked members are notified in the app and by email.</p>
+    <p class="muted small">Classes can't overlap (one room) or be in the past. If members have booked, only the capacity and the trainer can be changed.
+        If you cancel, all booked members are notified in the app and by email.</p>
     @if (error != null) { <p class="error">@error</p> }
     <div class="row between">
-        @if (existing) { <button class="btn" @onclick="CancelClass">Cancel this class</button> } else { <span></span> }
+        @if (ClassId != null) { <button class="btn" disabled="@busy" @onclick="CancelClass">Cancel this class</button> } else { <span></span> }
         <div>
             <button class="btn" @onclick="Discard">Discard</button>
-            <button class="btn btn-dark" @onclick="Save">Save class</button>
+            <button class="btn btn-dark" disabled="@busy" @onclick="Save">Save class</button>
         </div>
     </div>
 </div>
@@ -45,59 +46,94 @@
     [Parameter] public bool Admin { get; set; }
     [Parameter] public string BackUrl { get; set; } = "/";
 
-    private List<ClassType> types = new();
-    private List<AppUser> trainers = new();
+    private List<ClassTypeDto> types = new();
+    private List<UserDto> trainers = new();
     private int typeId, capacity = 14, trainerId;
+    private string? trainerName;
     private DateTime date = DateTime.Today.AddDays(1);
     private TimeOnly startTime = new(18, 30), endTime = new(19, 30);
     private string? error;
-    private bool existing;
+    private bool busy;
 
     protected override async Task OnInitializedAsync()
     {
-        types = Gym.GetClassTypes().Where(t => t.Active).ToList();
-        trainers = (await Users.GetUsersAsync()).Where(u => u.Role == Role.Trainer && u.Active).ToList();
-
-        var c = ClassId is int id ? Gym.GetClass(id) : null;
-        if (c != null)
+        try
         {
-            existing = true;
-            typeId = c.TypeId;
-            capacity = c.Capacity;
-            date = c.Start.Date;
-            startTime = TimeOnly.FromDateTime(c.Start);
-            endTime = TimeOnly.FromDateTime(c.End);
-            trainerId = c.TrainerId;
-            if (types.All(t => t.Id != typeId))
+            var allTypes = await Classes.GetClassTypesAsync();
+            types = allTypes.Where(t => t.Active).ToList();
+            if (Admin)
             {
-                var old = Gym.GetClassTypes().FirstOrDefault(t => t.Id == typeId);
-                if (old != null) types.Add(old);
+                trainers = (await Users.GetUsersAsync("TRAINER")).Where(u => u.Active).ToList();
+            }
+
+            if (ClassId is int id)
+            {
+                var c = await Classes.GetClassAsync(id);
+                typeId = c.ClassTypeId;
+                capacity = c.Capacity;
+                date = c.Start.Date;
+                startTime = TimeOnly.FromDateTime(c.Start);
+                endTime = TimeOnly.FromDateTime(c.End);
+                trainerId = c.TrainerId;
+                trainerName = c.TrainerName;
+                // an inactive type stays selectable for a class that already has it
+                if (types.All(t => t.Id != typeId))
+                {
+                    var old = allTypes.FirstOrDefault(t => t.Id == typeId);
+                    if (old != null) types.Add(old);
+                }
+            }
+            else
+            {
+                typeId = types.FirstOrDefault()?.Id ?? 0;
+                trainerId = trainers.FirstOrDefault()?.Id ?? 0;
             }
         }
-        else
+        catch (GatewayException e)
         {
-            typeId = types.FirstOrDefault()?.Id ?? 0;
-            trainerId = Admin ? trainers.FirstOrDefault()?.Id ?? 0 : Auth.User!.Id;
+            error = e.Message;
         }
     }
 
-    private void Save()
+    private async Task Save()
     {
-        var tId = Admin ? trainerId : Auth.User!.Id;
-        var tName = Admin ? trainers.FirstOrDefault(t => t.Id == trainerId)?.Name ?? "" : Auth.User!.Name;
-        var gc = new GymClass
+        busy = true;
+        error = null;
+        var request = new SaveClassRequest(typeId, Admin ? trainerId : null, ApiDates.ToApi(date),
+            startTime.ToString("HH:mm"), endTime.ToString("HH:mm"), capacity);
+        try
         {
-            Id = ClassId ?? 0, TypeId = typeId, Capacity = capacity,
-            Start = date.Date + startTime.ToTimeSpan(), End = date.Date + endTime.ToTimeSpan(), TrainerId = tId, TrainerName = tName
-        };
-        error = Gym.SaveClass(gc);
-        if (error == null) Nav.NavigateTo(BackUrl);
+            if (ClassId is int id)
+            {
+                await Classes.UpdateClassAsync(id, request);
+            }
+            else
+            {
+                await Classes.AddClassAsync(request);
+            }
+            Nav.NavigateTo(BackUrl);
+        }
+        catch (GatewayException e)
+        {
+            error = e.Message;
+        }
+        busy = false;
     }
 
-    private void CancelClass()
+    private async Task CancelClass()
     {
-        if (ClassId is int id) Gym.CancelClass(id);
-        Nav.NavigateTo(BackUrl);
+        if (ClassId is not int id) return;
+        busy = true;
+        try
+        {
+            await Classes.CancelClassAsync(id);
+            Nav.NavigateTo(BackUrl);
+        }
+        catch (GatewayException e)
+        {
+            error = e.Message;
+        }
+        busy = false;
     }
 
     private void Discard() => Nav.NavigateTo(BackUrl);

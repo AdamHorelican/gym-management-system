@@ -1,25 +1,36 @@
 @page "/admin/plans/{Id:int}"
-@inject IGymService Gym
+@inject IWorkoutService Workout
 @inject NavigationManager Nav
 
 <p><a href="/admin/plans">‹ Back to all workout plans</a></p>
 <h1>Edit workout plan</h1>
 
-@if (plan == null)
+@if (message != null)
 {
-    <p>Plan not found.</p>
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
 }
-else
+
+@if (plan != null)
 {
-    <PlanEditor Plan="plan" Admin="true" OnSaved="Saved" OnDiscard="Back" />
+    <PlanEditor Plan="plan" OnSaved="Back" OnDiscard="Back" />
 }
 
 @code {
     [Parameter] public int Id { get; set; }
-    private WorkoutPlan? plan;
+    private WorkoutPlanDto? plan;
+    private string? message;
 
-    protected override void OnParametersSet() => plan = Gym.GetPlan(Id);
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            plan = await Workout.GetPlanAsync(Id);
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+    }
 
-    private void Saved(int id) => Nav.NavigateTo("/admin/plans");
     private void Back() => Nav.NavigateTo("/admin/plans");
 }

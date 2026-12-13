@@ -1,13 +1,19 @@
 @page "/admin/class-types"
-@inject IGymService Gym
+@inject IClassService Classes
 
 <h1>Class types</h1>
+<p class="muted">A deactivated class type can't be used for new classes. Classes already scheduled stay.</p>
+
+@if (message != null)
+{
+    <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
+}
 
 <div class="cols">
     <table>
         <thead><tr><th>Name</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
-        @foreach (var t in Gym.GetClassTypes())
+        @foreach (var t in types)
         {
             <tr>
                 <td>@t.Name</td>
@@ -15,7 +21,7 @@
                 <td><StatusTag Text="@(t.Active ? "Active" : "Inactive")" /></td>
                 <td>
                     <button class="btn btn-sm" @onclick="() => Edit(t)">Edit</button>
-                    <button class="btn btn-sm" @onclick="() => Toggle(t)">@(t.Active ? "Deactivate" : "Activate")</button>
+                    <button class="btn btn-sm" disabled="@busy" @onclick="() => Toggle(t)">@(t.Active ? "Deactivate" : "Activate")</button>
                 </td>
             </tr>
         }
@@ -23,35 +29,93 @@
     </table>
 
     <div class="card">
-        <b>@(form.Id == 0 ? "New" : "Edit") class type</b>
+        <b>@(editId == 0 ? "New" : "Edit") class type</b>
         <label>Name</label>
-        <input @bind="form.Name" />
+        <input @bind="name" />
         <label>Description</label>
-        <textarea @bind="form.Description"></textarea>
+        <textarea @bind="description"></textarea>
         @if (error != null) { <p class="error">@error</p> }
         <p>
-            @if (form.Id != 0) { <button class="btn" @onclick="Reset">Discard</button> }
-            <button class="btn btn-dark" @onclick="Save">Save class type</button>
+            @if (editId != 0) { <button class="btn" @onclick="Reset">Discard</button> }
+            <button class="btn btn-dark" disabled="@busy" @onclick="Save">Save class type</button>
         </p>
     </div>
 </div>
 
 @code {
-    private ClassType form = new();
+    private List<ClassTypeDto> types = new();
+    private int editId;
+    private string name = "", description = "";
     private string? error;
+    private string? message;
+    private bool busy;
 
-    private void Edit(ClassType t) =>
-        form = new ClassType { Id = t.Id, Name = t.Name, Description = t.Description, Active = t.Active };
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private void Toggle(ClassType t) =>
-        Gym.SaveClassType(new ClassType { Id = t.Id, Name = t.Name, Description = t.Description, Active = !t.Active });
-
-    private void Reset() { form = new ClassType(); error = null; }
-
-    private void Save()
+    private async Task LoadAsync()
     {
-        if (string.IsNullOrWhiteSpace(form.Name)) { error = "Give the class type a name."; return; }
-        Gym.SaveClassType(form);
-        Reset();
+        try
+        {
+            types = (await Classes.GetClassTypesAsync()).OrderBy(t => t.Name).ToList();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+    }
+
+    private void Edit(ClassTypeDto t)
+    {
+        editId = t.Id;
+        name = t.Name;
+        description = t.Description;
+        error = null;
+    }
+
+    private void Reset()
+    {
+        editId = 0;
+        name = "";
+        description = "";
+        error = null;
+    }
+
+    private async Task Toggle(ClassTypeDto t)
+    {
+        busy = true;
+        try
+        {
+            await Classes.UpdateClassTypeAsync(t.Id, new SaveClassTypeRequest(t.Name, t.Description, !t.Active));
+            message = $"{t.Name} is {(t.Active ? "deactivated" : "active again")}.";
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        await LoadAsync();
+        busy = false;
+    }
+
+    private async Task Save()
+    {
+        busy = true;
+        try
+        {
+            if (editId == 0)
+            {
+                await Classes.AddClassTypeAsync(new SaveClassTypeRequest(name, description, null));
+            }
+            else
+            {
+                await Classes.UpdateClassTypeAsync(editId, new SaveClassTypeRequest(name, description, null));
+            }
+            Reset();
+            await LoadAsync();
+        }
+        catch (GatewayException e)
+        {
+            error = e.Message;
+        }
+        busy = false;
     }
 }

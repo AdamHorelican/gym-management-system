@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.ClassTypeDTO;
 import dk.via.sep3.generated.AddClassTypeRequest;
 import dk.via.sep3.generated.ClassType;
@@ -60,7 +61,7 @@ public class ClassTypeServiceImpl implements ClassTypeService {
   }
 
   private ClassTypeServiceGrpc.ClassTypeServiceBlockingStub stub() {
-    return classTypeStub.withDeadlineAfter(5, TimeUnit.SECONDS);
+    return classTypeStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 
   private String text(String value) {

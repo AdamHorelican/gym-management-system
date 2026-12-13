@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.NotificationDTO;
 import dk.via.sep3.apigateway.dto.NotificationListDTO;
 import dk.via.sep3.generated.GetNotificationsRequest;
@@ -41,6 +42,6 @@ public class NotificationServiceImpl implements NotificationService {
   }
 
   private NotificationServiceGrpc.NotificationServiceBlockingStub stub() {
-    return notificationStub.withDeadlineAfter(5, TimeUnit.SECONDS);
+    return notificationStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS);
   }
 }

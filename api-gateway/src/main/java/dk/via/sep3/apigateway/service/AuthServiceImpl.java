@@ -1,5 +1,6 @@
 package dk.via.sep3.apigateway.service;
 
+import dk.via.sep3.apigateway.config.GrpcClientConfig;
 import dk.via.sep3.apigateway.dto.LoginResponseDTO;
 import dk.via.sep3.apigateway.security.CurrentUser;
 import dk.via.sep3.apigateway.security.JwtService;
@@ -25,7 +26,7 @@ public class AuthServiceImpl implements AuthService {
   // throws StatusRuntimeException: UNAUTHENTICATED for a wrong password or deactivated account
   @Override
   public LoginResponseDTO login(String email, String password) {
-    User user = userStub.withDeadlineAfter(3, TimeUnit.SECONDS)
+    User user = userStub.withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
         .login(LoginRequest.newBuilder().setEmail(email).setPassword(password).build())
         .getUser();
     CurrentUser currentUser = new CurrentUser(user.getId(), user.getRole(), user.getName());

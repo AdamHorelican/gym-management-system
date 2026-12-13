@@ -57,20 +57,10 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- REST API + Swagger UI, to test the service without the gateway (port 8082) -->
+        <!-- JSON: the RabbitMQ events are sent as JSON -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>3.1.1</version>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc-test</artifactId>
-            <scope>test</scope>
+            <artifactId>spring-boot-starter-jackson</artifactId>
         </dependency>
 
         <!-- JPA: lets Java objects be saved as database rows -->

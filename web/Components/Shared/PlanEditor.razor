@@ -1,129 +1,116 @@
-@inject AuthState Auth
-@inject IGymService Gym
-@inject IUserService Users
+@inject IWorkoutService Workout
 
-@if (edit != null)
-{
-    <div class="card">
-        <div class="grid2">
-            <div>
-                <label>Member</label>
-                <select @bind="edit.MemberId" disabled="@(edit.RequestId != 0 || (edit.Id != 0 && !Admin))">
-                    <option value="0">Choose member</option>
-                    @foreach (var m in members) { <option value="@m.Id">@m.Name</option> }
-                </select>
-            </div>
-            <div><label>Plan title</label><input @bind="edit.Title" /></div>
-            <div><label>Goal</label><input @bind="edit.Goal" /></div>
-            @if (Admin)
-            {
-                <div>
-                    <label>Trainer</label>
-                    <select @bind="edit.TrainerId">
-                        @foreach (var t in trainers) { <option value="@t.Id">@t.Name</option> }
-                    </select>
-                </div>
-            }
-        </div>
+@* either Request (a new plan from a request) or Plan (edit an existing plan) is set *@
+<div class="card">
+    <div class="grid2">
+        <div><label>Member</label><input value="@(Plan?.MemberName ?? Request?.MemberName)" disabled /></div>
+        <div><label>Plan title</label><input @bind="title" /></div>
+        <div><label>Goal</label><input @bind="goal" /></div>
+        @if (Plan != null)
+        {
+            <div><label>Trainer</label><input value="@Plan.TrainerName" disabled /></div>
+        }
+    </div>
 
-        <table style="margin-top:14px">
-            <thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>Weight</th><th>Rest</th><th>Notes</th><th></th></tr></thead>
-            <tbody>
-            @foreach (var ex in edit.Exercises)
-            {
-                <tr>
-                    <td><input @bind="ex.Name" /></td>
-                    <td><input type="number" class="num" @bind="ex.Sets" /></td>
-                    <td><input type="number" class="num" @bind="ex.Reps" /></td>
-                    <td><input class="short" @bind="ex.Weight" /></td>
-                    <td><input class="short" @bind="ex.Rest" /></td>
-                    <td><input @bind="ex.Notes" /></td>
-                    <td><button class="x" @onclick="() => edit.Exercises.Remove(ex)">×</button></td>
-                </tr>
-            }
-            </tbody>
-        </table>
-        <p><button class="btn btn-sm" @onclick="AddExercise">+ Add exercise</button></p>
+    <table style="margin-top:14px">
+        <thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>Weight (kg)</th><th>Rest (s)</th><th>Notes</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var ex in rows)
+        {
+            <tr>
+                <td><input @bind="ex.Name" /></td>
+                <td><input type="number" class="num" @bind="ex.Sets" /></td>
+                <td><input type="number" class="num" @bind="ex.Reps" /></td>
+                <td><input type="number" class="short" @bind="ex.Weight" /></td>
+                <td><input type="number" class="short" @bind="ex.Rest" /></td>
+                <td><input @bind="ex.Notes" /></td>
+                <td><button class="x" @onclick="() => rows.Remove(ex)">×</button></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <p><button class="btn btn-sm" @onclick="() => rows.Add(new Row())">+ Add exercise</button></p>
 
-        <label>Notes for member</label>
-        <textarea @bind="edit.Notes"></textarea>
+    <label>Notes for member</label>
+    <textarea @bind="notes"></textarea>
 
-        @if (error != null) { <p class="error">@error</p> }
+    @if (error != null) { <p class="error">@error</p> }
 
-        <div class="row between" style="margin-top:12px">
-            @if (Admin)
-            {
-                <span></span>
-                <div>
-                    <button class="btn" @onclick="Discard">Discard</button>
-                    <button class="btn btn-dark" @onclick="() => SaveAs(null)">Save plan</button>
-                </div>
-            }
-            else
-            {
-                <span class="muted small">The member is notified when you finish the plan.</span>
-                <div>
-                    <button class="btn" @onclick="Discard">Discard</button>
-                    <button class="btn btn-dark" @onclick="() => SaveAs(null)">Finish plan</button>
-                </div>
-            }
+    <div class="row between" style="margin-top:12px">
+        <span class="muted small">@(Plan == null ? "The member is notified when you finish the plan. Their old plan stays until then." : "")</span>
+        <div>
+            <button class="btn" @onclick="() => OnDiscard.InvokeAsync()">Discard</button>
+            <button class="btn btn-dark" disabled="@busy" @onclick="Save">@(Plan == null ? "Finish plan" : "Save plan")</button>
         </div>
     </div>
-}
+</div>
 
 @code {
-    [Parameter, EditorRequired] public WorkoutPlan Plan { get; set; } = null!;
-    [Parameter] public bool Admin { get; set; }
-    [Parameter] public EventCallback<int> OnSaved { get; set; }
+    [Parameter] public PlanRequestDto? Request { get; set; }
+    [Parameter] public WorkoutPlanDto? Plan { get; set; }
+    [Parameter] public EventCallback<WorkoutPlanDto> OnSaved { get; set; }
     [Parameter] public EventCallback OnDiscard { get; set; }
 
-    private WorkoutPlan? edit;
-    private WorkoutPlan? source;
-    private List<AppUser> members = new();
-    private List<AppUser> trainers = new();
-    private string? error;
-
-    protected override async Task OnInitializedAsync()
+    private class Row
     {
-        var all = await Users.GetUsersAsync();
-        members = all.Where(u => u.Role == Role.Member).ToList();
-        trainers = all.Where(u => u.Role == Role.Trainer).ToList();
+        public string Name { get; set; } = "";
+        public int Sets { get; set; } = 3;
+        public int Reps { get; set; } = 10;
+        public double? Weight { get; set; }
+        public int? Rest { get; set; }
+        public string Notes { get; set; } = "";
     }
+
+    private string title = "", goal = "", notes = "";
+    private List<Row> rows = new();
+    private object? source;
+    private string? error;
+    private bool busy;
 
     protected override void OnParametersSet()
     {
-        // Work on a copy so "Discard" really discards.
-        if (!ReferenceEquals(Plan, source))
+        // fill the form again only when another plan or request is opened, so typing is not lost
+        object? current = (object?)Plan ?? Request;
+        if (ReferenceEquals(current, source)) return;
+        source = current;
+        error = null;
+        if (Plan != null)
         {
-            source = Plan;
-            edit = Plan.Clone();
-            error = null;
-        }
-    }
-
-    private void AddExercise() => edit!.Exercises.Add(new Exercise());
-
-    private async Task SaveAs(string? status)
-    {
-        if (edit == null) return;
-        if (edit.MemberId == 0) { error = "Choose a member."; return; }
-        if (string.IsNullOrWhiteSpace(edit.Title)) { error = "Give the plan a title."; return; }
-
-        if (status != null) edit.Status = status;
-        edit.MemberName = members.FirstOrDefault(m => m.Id == edit.MemberId)?.Name ?? edit.MemberName;
-        if (Admin)
-        {
-            edit.TrainerName = trainers.FirstOrDefault(t => t.Id == edit.TrainerId)?.Name ?? edit.TrainerName;
+            title = Plan.Title;
+            goal = Plan.Goal ?? "";
+            notes = Plan.Notes ?? "";
+            rows = Plan.Exercises.Select(e => new Row
+            {
+                Name = e.Name, Sets = e.Sets ?? 0, Reps = e.Repetitions ?? 0, Weight = e.Weight, Rest = e.RestPeriod,
+                Notes = e.Notes ?? ""
+            }).ToList();
         }
         else
         {
-            edit.TrainerId = Auth.User!.Id;
-            edit.TrainerName = Auth.User.Name;
+            title = "";
+            goal = Request?.Goal ?? "";
+            notes = "";
+            rows = new List<Row> { new() };
         }
-
-        Gym.SavePlan(edit);
-        await OnSaved.InvokeAsync(edit.Id);
     }
 
-    private async Task Discard() => await OnDiscard.InvokeAsync();
+    private async Task Save()
+    {
+        busy = true;
+        error = null;
+        var exercises = rows.Select(r => new ExerciseDto(null, r.Name, r.Sets, r.Reps, r.Weight, r.Rest, r.Notes)).ToList();
+        var plan = new SavePlanRequest(title, goal, notes, exercises);
+        try
+        {
+            var saved = Plan != null
+                ? await Workout.UpdatePlanAsync(Plan.Id, plan)
+                : await Workout.FinishPlanAsync(Request!.Id, plan);
+            await OnSaved.InvokeAsync(saved);
+        }
+        catch (GatewayException e)
+        {
+            error = e.Message;
+        }
+        busy = false;
+    }
 }

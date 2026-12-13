@@ -1,17 +1,12 @@
 @page "/my-bookings"
-@inject AuthState Auth
-@inject IGymService Gym
-
-@{
-    var me = Auth.User!;
-    var bookings = Gym.BookingsFor(me.Id);
-    var waiting = Gym.WaitingFor(me.Id);
-    var left = Rules.WeeklyLimit - Gym.ClassesUsed(me.Id, Rules.WeekStart(DateTime.Today));
-}
+@inject IMemberService Members
 
 <div class="row between">
     <h1>My bookings</h1>
-    <span class="muted">Classes left this week: @left of @Rules.WeeklyLimit</span>
+    @if (membership != null)
+    {
+        <span class="muted">Classes left this week: @membership.ClassesLeftThisWeek of @membership.WeeklyLimit</span>
+    }
 </div>
 
 @if (message != null)
@@ -19,69 +14,143 @@
     <div class="banner"><div class="banner-main"><BannerIcon /><span>@message</span></div></div>
 }
 
-<h2>Bookings</h2>
-<table class="aligned">
-    <thead><tr><th>Class</th><th>Date</th><th>Time</th><th>Trainer</th><th>Status</th><th>Action</th></tr></thead>
-    <tbody>
-    @foreach (var c in bookings)
-    {
-        var b = c.Bookings.First(x => x.MemberId == me.Id);
-        <tr>
-            <td><a href="/classes/@c.Id">@c.TypeName</a></td>
-            <td>@c.Start.ToString("ddd d MMM")</td>
-            <td>@($"{c.Start:HH:mm}–{c.End:HH:mm}")</td>
-            <td>@c.TrainerName</td>
-            <td><StatusTag Text="@(b.CheckedIn ? "Attended" : c.End < DateTime.Now ? "Missed" : "Booked")" /></td>
-            <td>
-                @if (!b.CheckedIn && c.End >= DateTime.Now)
-                {
-                    <button class="btn btn-sm" disabled="@(!Rules.CanCheckIn(c))"
-                            title="Check-in opens @Rules.CheckInOpensMinutes minutes before the class starts"
-                            @onclick="() => CheckIn(c)">Check in</button>
-                }
-                @if (c.Start > DateTime.Now)
-                {
-                    <button class="btn btn-sm" @onclick="() => Cancel(c)">Cancel</button>
-                }
-            </td>
-        </tr>
-    }
-    @if (bookings.Count == 0)
-    {
-        <tr><td colspan="6" class="muted">You have no bookings.</td></tr>
-    }
-    </tbody>
-</table>
+@if (loading)
+{
+    <p class="muted">Loading...</p>
+}
+else
+{
+    var now = DateTime.Now;
 
-<h2>Waiting lists</h2>
-<table class="aligned">
-    <thead><tr><th>Class</th><th>Date</th><th>Time</th><th>Trainer</th><th>Position</th><th>Action</th></tr></thead>
-    <tbody>
-    @foreach (var c in waiting)
-    {
-        <tr>
-            <td><a href="/classes/@c.Id">@c.TypeName</a></td>
-            <td>@c.Start.ToString("ddd d MMM")</td>
-            <td>@($"{c.Start:HH:mm}–{c.End:HH:mm}")</td>
-            <td>@c.TrainerName</td>
-            <td><StatusTag Text="@("#" + Gym.WaitingPosition(me.Id, c) + " of " + c.Waiting.Count)" /></td>
-            <td><button class="btn btn-sm" @onclick="() => Leave(c)">Leave list</button></td>
-        </tr>
-    }
-    @if (waiting.Count == 0)
-    {
-        <tr><td colspan="6" class="muted">You are not on any waiting list.</td></tr>
-    }
-    </tbody>
-</table>
-<p class="muted small">If a place becomes free more than @Rules.WaitingCloseHours hours before the class, the first person on the list
-    is moved into the class automatically and gets a notification in the app and by email.
-    Check-in opens @Rules.CheckInOpensMinutes minutes before a class starts.</p>
+    <h2>Bookings</h2>
+    <table class="aligned">
+        <thead><tr><th>Class</th><th>Date</th><th>Time</th><th>Trainer</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+        @foreach (var b in bookings)
+        {
+            var canCheckIn = now >= b.Start.AddMinutes(-CheckInOpensMinutes) && now <= b.End;
+            <tr>
+                <td><a href="/classes/@b.ClassId">@b.ClassTypeName</a></td>
+                <td>@b.Start.ToString("ddd d MMM")</td>
+                <td>@($"{b.Start:HH:mm}–{b.End:HH:mm}")</td>
+                <td>@b.TrainerName</td>
+                <td><StatusTag Text="@(b.CheckedIn ? "Attended" : b.End < now ? "Missed" : "Booked")" /></td>
+                <td>
+                    @if (!b.CheckedIn && b.End >= now)
+                    {
+                        <button class="btn btn-sm" disabled="@(busy || !canCheckIn)"
+                                title="Check-in opens @CheckInOpensMinutes minutes before the class starts"
+                                @onclick="() => CheckIn(b)">@(canCheckIn ? "Check in" : OpensText(b))</button>
+                    }
+                    @if (b.Start > now)
+                    {
+                        <button class="btn btn-sm" disabled="@busy" @onclick="() => Cancel(b)">Cancel</button>
+                    }
+                </td>
+            </tr>
+        }
+        @if (bookings.Count == 0)
+        {
+            <tr><td colspan="6" class="muted">You have no bookings.</td></tr>
+        }
+        </tbody>
+    </table>
+
+    <h2>Waiting lists</h2>
+    <table class="aligned">
+        <thead><tr><th>Class</th><th>Date</th><th>Time</th><th>Position</th><th>Action</th></tr></thead>
+        <tbody>
+        @foreach (var w in waiting)
+        {
+            <tr>
+                <td><a href="/classes/@w.ClassId">@w.ClassTypeName</a></td>
+                <td>@w.Start.ToString("ddd d MMM")</td>
+                <td>@($"{w.Start:HH:mm}–{w.End:HH:mm}")</td>
+                <td><StatusTag Text="@($"No. {w.Position}")" /></td>
+                <td><button class="btn btn-sm" disabled="@busy" @onclick="() => Leave(w)">Leave list</button></td>
+            </tr>
+        }
+        @if (waiting.Count == 0)
+        {
+            <tr><td colspan="5" class="muted">You are not on any waiting list.</td></tr>
+        }
+        </tbody>
+    </table>
+    <p class="muted small">You can cancel until the class starts. Check-in is open from @CheckInOpensMinutes minutes before the class until it ends.
+        Waiting lists close 2 hours before the class. If a place becomes free before that, the first person is moved in automatically
+        and notified in the app and by email.</p>
+}
 
 @code {
+    // only for showing when the button opens; the Booking Service decides
+    private const int CheckInOpensMinutes = 15;
+
+    // the time alone for today, otherwise also the day, so "Opens 17:15" is not read as today
+    private static string OpensText(BookingDto b)
+    {
+        var opens = b.Start.AddMinutes(-CheckInOpensMinutes);
+        return opens.Date == DateTime.Today ? $"Opens {opens:HH:mm}" : $"Opens {opens:ddd HH:mm}";
+    }
+
+    private List<BookingDto> bookings = new();
+    private List<WaitingEntryDto> waiting = new();
+    private MembershipDto? membership;
+    private bool loading = true;
+    private bool busy;
     private string? message;
 
-    private void CheckIn(GymClass c) => message = Gym.CheckIn(Auth.User!.Id, c.Id) ?? $"Checked in to {c.TypeName}.";
-    private void Cancel(GymClass c) => message = Gym.CancelBooking(Auth.User!.Id, c.Id) ?? $"Booking for {c.TypeName} cancelled.";
-    private void Leave(GymClass c) { Gym.LeaveWaiting(Auth.User!.Id, c.Id); message = "You left the waiting list."; }
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var now = DateTime.Now;
+            // upcoming first (soonest on top), then the past ones (newest on top)
+            bookings = (await Members.GetBookingsAsync())
+                .OrderBy(b => b.End < now)
+                .ThenBy(b => b.End < now ? -b.Start.Ticks : b.Start.Ticks)
+                .ToList();
+            waiting = await Members.GetWaitingListAsync();
+            membership = await Members.GetMembershipAsync();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        loading = false;
+    }
+
+    private Task CheckIn(BookingDto b) => Run(async () =>
+    {
+        await Members.CheckInAsync(b.ClassId);
+        return $"Checked in to {b.ClassTypeName}.";
+    });
+
+    private Task Cancel(BookingDto b) => Run(async () =>
+    {
+        await Members.CancelBookingAsync(b.ClassId);
+        return $"Booking for {b.ClassTypeName} on {b.Start:ddd d MMM} cancelled.";
+    });
+
+    private Task Leave(WaitingEntryDto w) => Run(async () =>
+    {
+        await Members.LeaveWaitingListAsync(w.ClassId);
+        return $"You left the waiting list for {w.ClassTypeName}.";
+    });
+
+    private async Task Run(Func<Task<string>> action)
+    {
+        busy = true;
+        try
+        {
+            message = await action();
+        }
+        catch (GatewayException e)
+        {
+            message = e.Message;
+        }
+        await LoadAsync();
+        busy = false;
+    }
 }

@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 public class BookingClient {
-  private static final int TIMEOUT_SECONDS = 3;
+  private static final int TIMEOUT_SECONDS = 8;   // below the gateway's 10 s, so the gateway gets the real error
 
   private final UserServiceGrpc.UserServiceBlockingStub userServiceStub;
 
